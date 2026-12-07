@@ -1,37 +1,22 @@
-# Viral Studio — PWA 0.1.0
+# Viral Studio v1
 
-Primeiro protótipo do nosso estúdio de vídeos curtos. Interface em português, instalável como PWA e com armazenamento local no navegador.
+Editor inicial mobile-first para GitHub Pages. Não usa conta, backend nem API paga.
 
-## O que funciona nesta versão
-- Painel inicial e navegação.
-- Formulário de criação de projeto.
-- Geração local de um roteiro-base e storyboard com cinco cenas.
-- Salvamento dos projetos no `localStorage` do navegador.
-- Copiar roteiro e exportar projeto em JSON.
-- Manifest e service worker para instalação/offline.
+## Instalação no GitHub Pages
+1. Baixe e descompacte o ZIP.
+2. Abra seu repositório `viral-studio` no GitHub.
+3. Entre em `Add file` → `Upload files`.
+4. Envie os arquivos desta pasta para a raiz do repositório, substituindo os arquivos antigos de mesmo nome.
+5. Toque em `Commit changes`.
+6. Abra seu endereço do GitHub Pages e atualize a página.
 
-## O que ainda não funciona
-Esta versão **não chama uma IA externa**, não gera imagens/voz e não exporta MP4. O roteiro é montado por regras locais para validar o fluxo e a interface. A próxima etapa é conectar um provedor de IA com chave protegida no servidor, depois voz e renderização.
+## O que esta versão faz
+- Divide roteiro em cenas por parágrafo ou blocos de frases.
+- Importa imagens e vídeos locais e associa mídia a cada cena.
+- Permite reordenar, editar e excluir cenas.
+- Prévia vertical 9:16 com legenda e movimento simples.
+- Importa narração e música locais.
+- Exporta em tempo real usando MediaRecorder. O navegador escolhe MP4 se suportar; caso contrário, WebM.
 
-## Testar no computador
-É necessário servir os arquivos por HTTP (não abrir `index.html` diretamente), para testar o service worker.
-
-Com Python instalado:
-```bash
-python -m http.server 8000
-```
-Abra `http://localhost:8000`.
-
-## Publicar gratuitamente no GitHub Pages
-1. Crie uma conta no GitHub, se ainda não tiver.
-2. Crie um repositório público chamado `viral-studio`.
-3. Envie todos os arquivos desta pasta para a raiz do repositório.
-4. Vá em **Settings → Pages**.
-5. Em **Build and deployment**, escolha **Deploy from a branch**, selecione `main` e `/ (root)`, e salve.
-6. Aguarde a publicação e abra o endereço informado pelo GitHub Pages.
-7. No Android, abra o endereço no Chrome e use **Adicionar à tela inicial** ou **Instalar app**, quando disponível.
-
-## Observações
-- Os dados ficam apenas no navegador/dispositivo em que foram criados. Limpar os dados do navegador pode apagá-los.
-- Para uso comercial com vários usuários, será necessário adicionar autenticação, banco de dados, backend e controles de custo.
-- Fontes do Google são usadas como melhoria visual; o app continua funcional sem elas.
+## Limitações honestas
+Esta é uma primeira versão funcional, não substitui um editor profissional completo. A exportação pode ser pesada em celulares; mantenha a tela aberta e comece com vídeos curtos. A narração deve ser importada como arquivo de áudio. A versão atual não gera imagens/vídeos por IA nem faz transcrição automática. O suporte a MP4 depende do navegador; Chrome Android pode oferecer WebM em algumas versões.

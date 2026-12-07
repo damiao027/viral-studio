@@ -1,114 +1,57 @@
-const $ = (s) => document.querySelector(s);
-const views = {home: $("#homeView"), create: $("#createView"), projects: $("#projectsView")};
-let projects = JSON.parse(localStorage.getItem("vs_projects") || "[]");
-let currentProject = null;
-
-function saveProjects(){ localStorage.setItem("vs_projects", JSON.stringify(projects)); renderProjects(); }
-function showView(name){
-  Object.entries(views).forEach(([key,el])=>el.classList.toggle("hidden",key!==name));
-  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-  $("#crumb").textContent = ({home:"Visão geral",create:"Criar vídeo",projects:"Meus projetos"})[name];
-  if(name==="projects") renderProjects();
-  window.scrollTo({top:0,behavior:"smooth"});
+const $=id=>document.getElementById(id);
+const state={media:[],scenes:[],voice:null,music:null,index:0,urls:[],recording:false};
+const canvas=$('preview'),ctx=canvas.getContext('2d');let raf=0;
+function fileUrl(file){return URL.createObjectURL(file)}
+function splitScript(){const raw=$('script').value.trim();if(!raw){alert('Cole seu roteiro primeiro.');return}
+ let parts=raw.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+ if(parts.length<2){const sentences=raw.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[raw];parts=[];let chunk='';for(const s of sentences){chunk+=(chunk?' ':'')+s.trim();if(chunk.length>115){parts.push(chunk);chunk=''}}if(chunk)parts.push(chunk)}
+ state.scenes=parts.map((text,i)=>({text,mediaId:null,duration:Number($('duration').value),motion:$('motion').value}));
+ state.index=0;renderScenes();drawPreview();
 }
-document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
-$("#startCreate").addEventListener("click",()=>showView("create"));
-$("#seeProjects").addEventListener("click",()=>showView("projects"));
-
-const clean = value => value.trim().replace(/[.!?]+$/g,"");
-const lower = value => value.toLocaleLowerCase("pt-BR");
-function isFaithTopic(data){
-  const text = lower(`${data.topic} ${data.niche}`);
-  return /fé|espiritual|oração|oracao|salmo|bíblia|biblia|deus|jesus|cristo|igreja|evangelho/.test(text);
+$('splitBtn').onclick=splitScript;
+$('mediaInput').onchange=e=>{for(const f of e.target.files){const item={id:crypto.randomUUID(),file:f,url:fileUrl(f),type:f.type.startsWith('video')?'video':'image'};state.media.push(item)}
+ renderMedia();renderScenes();e.target.value=''};
+function renderMedia(){const el=$('mediaBin');if(!state.media.length){el.innerHTML='<p class="muted">Suas mídias importadas aparecerão aqui.</p>';return}
+ el.innerHTML=state.media.map(m=>`<div class="media-thumb" data-id="${m.id}">${m.type==='image'?`<img src="${m.url}">`:`<video src="${m.url}" muted></video>`}<small>${m.file.name}</small></div>`).join('')}
+function renderScenes(){const el=$('scenes');$('sceneCounter').textContent=state.scenes.length?`${state.index+1} / ${state.scenes.length}`:'0 / 0';if(!state.scenes.length){el.innerHTML='<div class="empty">Cole um roteiro e toque em “Dividir em cenas”.</div>';return}
+ el.innerHTML=state.scenes.map((s,i)=>{const m=state.media.find(x=>x.id===s.mediaId);return `<article class="scene ${i===state.index?'active':''}" data-index="${i}"><div class="scene-pic">${m?(m.type==='image'?`<img src="${m.url}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">`:'🎬'): 'Cena '+(i+1)}</div><div><textarea data-text="${i}">${escapeHtml(s.text)}</textarea><div class="scene-tools"><select data-media="${i}"><option value="">Sem mídia</option>${state.media.map(x=>`<option value="${x.id}" ${s.mediaId===x.id?'selected':''}>${escapeHtml(x.file.name.slice(0,20))}</option>`).join('')}</select><button data-up="${i}">↑</button><button data-down="${i}">↓</button><button data-preview="${i}">Prévia</button><button data-del="${i}">Excluir</button></div></div></article>`}).join('');
+ el.querySelectorAll('[data-text]').forEach(x=>x.oninput=()=>state.scenes[+x.dataset.text].text=x.value);
+ el.querySelectorAll('[data-media]').forEach(x=>x.onchange=()=>{state.scenes[+x.dataset.media].mediaId=x.value||null;renderScenes();drawPreview()});
+ el.querySelectorAll('[data-up]').forEach(x=>x.onclick=()=>move(+x.dataset.up,-1));
+ el.querySelectorAll('[data-down]').forEach(x=>x.onclick=()=>move(+x.dataset.down,1));
+ el.querySelectorAll('[data-preview]').forEach(x=>x.onclick=()=>{state.index=+x.dataset.preview;renderScenes();drawPreview()});
+ el.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{state.scenes.splice(+x.dataset.del,1);state.index=Math.max(0,Math.min(state.index,state.scenes.length-1));renderScenes();drawPreview()});
 }
-function makeFaithContent(data){
-  const topic = clean(data.topic);
-  const t = lower(topic);
-  const psalm139 = /139/.test(t) && /salmo/.test(t);
-  const morning = /manhã|manha|amanhecer|ao acordar|começar o dia|comecar o dia/.test(t);
-  if(psalm139){
-    const opening = morning
-      ? "Antes de começar este dia, lembre-se: Deus conhece você por inteiro. O Salmo 139 nos lembra que você nunca está invisível para Ele."
-      : "O Salmo 139 nos lembra de uma verdade profunda: Deus conhece você por inteiro e sabe o que se passa no seu coração.";
-    const reflection = "Ele conhece seus pensamentos, suas lutas e até as lágrimas que ninguém vê. Sua presença permanece mesmo nos dias difíceis.";
-    const application = morning
-      ? "Entregue a Ele suas preocupações. Peça sabedoria para escolher, serenidade para enfrentar desafios e amor para tratar as pessoas."
-      : "Converse com Deus com sinceridade. Entregue suas preocupações e peça que Ele oriente suas escolhas e seus próximos passos.";
-    const prayer = "Senhor, obrigado porque Tu me conheces e estás comigo. Guia meus passos, acalma meu coração e ajuda-me a viver este dia com fé. Amém.";
-    const close = "Se esta oração falou com você, escreva AMÉM e compartilhe com alguém que precisa dessa mensagem.";
-    return {hook:opening,body:[reflection,application],prayer,ending:close,title: morning?"Comece o dia na presença de Deus | Salmo 139":"Deus conhece você por inteiro | Salmo 139",captions:["DEUS CONHECE VOCÊ","VOCÊ NÃO ESTÁ INVISÍVEL","ENTREGUE SEU DIA A DEUS","UMA ORAÇÃO DE CONFIANÇA","ESCREVA AMÉM"]};
-  }
-  const hook = `Talvez você esteja precisando ouvir esta mensagem sobre ${topic.toLowerCase()} hoje.`;
-  const reflection = "A fé não significa que todos os dias serão fáceis. Significa encontrar força para continuar, buscar sabedoria nas decisões e lembrar que você pode apresentar suas preocupações a Deus.";
-  const application = "Separe um instante para refletir: o que você precisa entregar a Deus hoje? Faça isso com sinceridade e procure transformar essa confiança em atitudes de amor, paciência e esperança.";
-  const prayer = "Senhor, ilumina meus pensamentos e minhas escolhas. Dá-me força para enfrentar o que não posso controlar, humildade para aprender e um coração disposto a fazer o bem. Amém.";
-  return {hook,body:[reflection,application],prayer,ending:"Se esta mensagem fortaleceu sua fé, escreva AMÉM e compartilhe com alguém que também precisa de uma palavra de esperança.",title:`Uma mensagem de fé sobre ${topic}`,captions:["UMA PALAVRA PARA HOJE","ENCONTRE FORÇA NA FÉ","REflITA COM CARINHO","FAÇA ESTA ORAÇÃO","COMPARTILHE ESPERANÇA"]};
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function move(i,d){const j=i+d;if(j<0||j>=state.scenes.length)return;[state.scenes[i],state.scenes[j]]=[state.scenes[j],state.scenes[i]];state.index=j;renderScenes();drawPreview()}
+function wrapText(text,max){const words=text.split(/\s+/),lines=[];let line='';for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width>max&&line){lines.push(line);line=w}else line=t}if(line)lines.push(line);return lines}
+function drawImageCover(img,t=0){const iw=img.videoWidth||img.naturalWidth,ih=img.videoHeight||img.naturalHeight;if(!iw||!ih)return;const scale=Math.max(canvas.width/iw,canvas.height/ih)*(1+( $('motion').value==='zoom'?0.10*t:0));const w=iw*scale,h=ih*scale;let x=(canvas.width-w)/2,y=(canvas.height-h)/2;if($('motion').value==='pan')x-=Math.sin(t*Math.PI)*w*.06;ctx.drawImage(img,x,y,w,h)}
+function drawPreview(t=0){ctx.fillStyle='#101827';ctx.fillRect(0,0,canvas.width,canvas.height);const s=state.scenes[state.index];if(!s){ctx.fillStyle='#aeb8ca';ctx.textAlign='center';ctx.font='bold 60px sans-serif';ctx.fillText('Viral Studio',540,920);ctx.font='40px sans-serif';ctx.fillText('Sua prévia aparecerá aqui',540,1010);return}
+ const m=state.media.find(x=>x.id===s.mediaId);if(m){if(m.type==='image'){let img=m._img;if(!img){img=new Image();img.src=m.url;m._img=img;img.onload=()=>drawPreview()}if(img.complete)drawImageCover(img,t)}
+ else {let v=m._video;if(!v){v=document.createElement('video');v.src=m.url;v.muted=true;v.playsInline=true;m._video=v}if(v.readyState>=2)drawImageCover(v,t);else{v.onloadeddata=()=>drawPreview()}}}
+ else{const grad=ctx.createLinearGradient(0,0,canvas.width,canvas.height);grad.addColorStop(0,'#202d48');grad.addColorStop(1,'#513b83');ctx.fillStyle=grad;ctx.fillRect(0,0,canvas.width,canvas.height)}
+ if($('showCaptions').checked){ctx.font='bold 68px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const lines=wrapText(s.text,canvas.width-140).slice(0,5);const lineH=86;const start=canvas.height-260-lines.length*lineH;ctx.fillStyle='rgba(0,0,0,.62)';const max=Math.max(...lines.map(l=>ctx.measureText(l).width))+38;ctx.fillRect((canvas.width-max)/2,start-18,max,lines.length*lineH+36);ctx.fillStyle='#fff';lines.forEach((l,i)=>ctx.fillText(l,canvas.width/2,start+i*lineH+lineH/2))}
 }
-function makeGeneralContent(data){
-  const topic=clean(data.topic), t=topic.toLowerCase();
-  const hook = data.tone.includes("Misterioso") ? `Existe um aspecto de ${t} que merece ser observado com mais atenção.` : data.tone.includes("Emocionante") ? `Às vezes, uma nova perspectiva sobre ${t} pode mudar a forma como enxergamos as coisas.` : data.tone.includes("Persuasivo") ? `Antes de escolher qualquer solução relacionada a ${t}, considere estes pontos.` : `O que você precisa entender sobre ${t} vai além de uma primeira impressão.`;
-  const templates={
-    "Curiosidades":[`Para começar, observe o que torna ${t} tão interessante. O contexto é importante para entender o assunto sem tirar conclusões precipitadas.`,`Um segundo ponto é separar informação confirmada de suposição. Isso ajuda a perceber o que realmente sabemos e o que ainda precisa ser investigado.`],
-    "Histórias":[`Toda história fica mais clara quando conhecemos o contexto. Em ${t}, vale prestar atenção às escolhas, aos desafios e às consequências que ajudam a explicar o caminho percorrido.`,`O detalhe mais importante não é apenas o que aconteceu, mas o que podemos aprender com essa sequência de acontecimentos.`],
-    "Motivação":[`Grandes mudanças raramente acontecem de uma só vez. O primeiro passo é definir uma atitude pequena e possível que aproxime você do resultado que deseja.`,`Quando surgir um obstáculo, ajuste o plano em vez de abandonar o objetivo. Consistência vale mais do que esperar pelo momento perfeito.`],
-    "Produtos e vendas":[`Antes de comprar, pense no problema que você deseja resolver e confira se este produto atende à sua necessidade.`,`Compare características, medidas, avaliações verificadas, garantia e condições de entrega. Uma boa escolha é aquela que faz sentido para você, não apenas a que parece atraente no anúncio.`],
-    "Educação":[`Vamos dividir o assunto em uma ideia simples: primeiro, entenda o conceito central de ${t}. Depois, observe como ele aparece em situações do dia a dia.`,`Para fixar o aprendizado, tente explicar essa ideia com suas próprias palavras e procure um exemplo prático. Isso ajuda a identificar o que já ficou claro e o que merece revisão.`],
-    "Tecnologia":[`Para entender ${t}, comece pela função que ele desempenha e pelo problema que pretende resolver. O contexto de uso faz diferença.`,`Também é importante avaliar benefícios, limitações, privacidade e facilidade de uso antes de adotar qualquer tecnologia.`]
-  };
-  const body=templates[data.niche]||[`O primeiro passo para compreender ${t} é identificar a ideia principal e observar o contexto em que ela aparece. Evite tirar conclusões com base em apenas um detalhe.`,`Depois, considere diferentes perspectivas e procure exemplos concretos. Assim, você consegue formar uma opinião mais consciente sobre o assunto.`];
-  const ending=data.niche==="Produtos e vendas"?"Quer conferir se essa opção combina com o que você procura? Veja as informações completas antes de decidir e deixe sua dúvida nos comentários.":"Qual desses pontos fez mais sentido para você? Conte nos comentários e siga para acompanhar os próximos conteúdos.";
-  return {hook,body,prayer:null,ending,title:`${topic} explicado de forma simples`,captions:["PRESTE ATENÇÃO","ENTENDA O CONTEXTO","UM PONTO IMPORTANTE","PENSE NISSO","CONTE SUA OPINIÃO"]};
+$('prevBtn').onclick=()=>{if(state.scenes.length){state.index=Math.max(0,state.index-1);renderScenes();drawPreview()}};
+$('nextBtn').onclick=()=>{if(state.scenes.length){state.index=Math.min(state.scenes.length-1,state.index+1);renderScenes();drawPreview()}};
+$('duration').onchange=()=>state.scenes.forEach(s=>s.duration=+$('duration').value);
+$('motion').onchange=drawPreview;$('showCaptions').onchange=drawPreview;
+function setAudio(which,file){if(state[which]?.url)URL.revokeObjectURL(state[which].url);state[which]=file?{file,url:fileUrl(file)}:null;const names=[state.voice?.file.name,state.music?.file.name].filter(Boolean);$('audioStatus').textContent=names.length?'Áudios: '+names.join(' · '):'Nenhum áudio importado.'}
+$('voiceInput').onchange=e=>setAudio('voice',e.target.files[0]);$('musicInput').onchange=e=>setAudio('music',e.target.files[0]);
+function supportedMime(){return ['video/mp4;codecs=h264,aac','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||''}
+async function exportVideo(){if(!state.scenes.length){alert('Crie pelo menos uma cena.');return}if(!window.MediaRecorder||!canvas.captureStream){alert('Este navegador não oferece exportação de vídeo. Tente Chrome atualizado.');return}
+ const mime=supportedMime();if(!mime){alert('Formato de gravação não suportado neste navegador.');return}
+ const fps=30,stream=canvas.captureStream(fps);let audioCtx=null,mediaEls=[];
+ try{if(state.voice||state.music){audioCtx=new AudioContext();const dest=audioCtx.createMediaStreamDestination();for(const [track,vol] of [[state.voice,1],[state.music,.18]]){if(!track)continue;const a=new Audio(track.url);a.loop=track===state.music;a.volume=1;const src=audioCtx.createMediaElementSource(a);const gain=audioCtx.createGain();gain.gain.value=vol;src.connect(gain).connect(dest);mediaEls.push(a)}dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));}
+ const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{const blob=new Blob(chunks,{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='viral-studio-video.'+(mime.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('exportStatus').textContent=`Exportação concluída: ${(blob.size/1024/1024).toFixed(1)} MB · ${mime.includes('mp4')?'MP4':'WebM'}.`;};
+ $('exportBtn').disabled=true;$('exportBtn').textContent='Exportando…';$('exportStatus').textContent='Renderizando cenas. Mantenha esta página aberta.';
+ if(audioCtx)await audioCtx.resume();mediaEls.forEach(a=>{a.currentTime=0;a.play().catch(()=>{})});rec.start(500);
+ const total=state.scenes.reduce((a,s)=>a+(s.duration||4),0);let elapsed=0;
+ for(let i=0;i<state.scenes.length;i++){state.index=i;renderScenes();const s=state.scenes[i],m=state.media.find(x=>x.id===s.mediaId);let video=null;if(m?.type==='video'){video=m._video||document.createElement('video');m._video=video;if(video.src!==m.url)video.src=m.url;video.muted=true;video.playsInline=true;await new Promise(resolve=>{if(video.readyState>=2)resolve();else{video.onloadeddata=resolve;video.onerror=resolve}});video.currentTime=0;video.play().catch(()=>{})}
+ const start=performance.now(),dur=(s.duration||4)*1000;while(performance.now()-start<dur){const p=Math.min(1,(performance.now()-start)/dur);if(video&&video.readyState>=2){ctx.fillStyle='#111';ctx.fillRect(0,0,canvas.width,canvas.height);drawImageCover(video,p)}else drawPreview(p);await new Promise(r=>setTimeout(r,33))}if(video)video.pause();elapsed+=dur}
+ rec.stop();mediaEls.forEach(a=>a.pause());if(audioCtx)await audioCtx.close();$('exportBtn').textContent='▶ Exportar vídeo';$('exportBtn').disabled=false;state.index=0;renderScenes();drawPreview();
+ }catch(err){console.error(err);$('exportStatus').textContent='Não foi possível exportar: '+err.message;$('exportBtn').disabled=false;$('exportBtn').textContent='▶ Exportar vídeo';}
 }
-function fitToDuration(parts){ return parts; }
-function buildScript(data){
-  const faith=isFaithTopic(data);
-  const content=faith?makeFaithContent(data):makeGeneralContent(data);
-  let parts=content.prayer?[content.hook,...content.body,content.prayer,content.ending]:[content.hook,...content.body,content.ending];
-  parts=fitToDuration(parts,Number(data.duration));
-  const labels=content.prayer?["Abertura","Reflexão","Aplicação","Oração","Convite"]:["Gancho","Contexto","Desenvolvimento","Conclusão","Chamada para ação"];
-  const captions=content.captions;
-  const script=parts.join("\n\n");
-  const scenes=parts.map((voice,i)=>({title:labels[i]||`Cena ${i+1}`,voice,visual:i===0?`Abra com uma imagem vertical que represente “${clean(data.topic)}”, com movimento suave e foco no gancho.`:i===parts.length-1?"Finalize com uma tela limpa, texto grande e espaço para a identidade do canal.":`Mostre imagens de apoio coerentes com a fala: ${voice.slice(0,95)}...`,caption:captions[i]||"REFLITA SOBRE ISSO"}));
-  const tags=faith?["#oração","#fé","#salmo139","#deus","#palavradedeus"]:[`#${slug(data.niche).replace(/-/g,"")}`,"#shorts","#reels","#tiktok","#aprendizado"];
-  return {script,scenes,title:content.title,description:`${content.title}. Assista, reflita e compartilhe sua opinião.`,hashtags:tags.join(" "),generator:"Motor local de roteiro — sem IA externa"};
-}
-
-$("#creatorForm").addEventListener("submit",e=>{
-  e.preventDefault();
-  const data={topic:$("#topic").value,niche:$("#niche").value,duration:$("#duration").value,platform:$("#platform").value,voice:$("#voice").value,tone:$("#tone").value};
-  const generated=buildScript(data);
-  currentProject={id:Date.now(),title:generated.title,created:new Date().toISOString(),data,...generated};
-  projects.unshift(currentProject); projects=projects.slice(0,50); saveProjects();
-  renderResult(currentProject);
-  $("#resultArea").classList.remove("hidden");
-  $("#resultArea").scrollIntoView({behavior:"smooth",block:"start"});
-});
-
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function renderResult(p){
-  $("#resultArea").innerHTML=`
-  <div class="result-card">
-    <div class="result-head"><div><div class="eyebrow">ROTEIRO GERADO • ${escapeHtml(p.generator||"MOTOR LOCAL")}</div><h2>${escapeHtml(p.title||p.data.topic)}</h2><span class="muted">${escapeHtml(p.data.duration)} segundos • ${escapeHtml(p.data.niche)} • ${escapeHtml(p.data.platform)}</span></div>
-    <div class="result-actions"><button class="secondary-btn" id="copyScript">Copiar roteiro</button><button class="secondary-btn" id="exportProject">Exportar projeto</button></div></div>
-    <h3 style="font:700 13px Manrope;margin:22px 0 8px">Roteiro de narração</h3>
-    <div class="script-box" id="scriptText">${escapeHtml(p.script)}</div>
-    <h3 style="font:700 13px Manrope;margin:22px 0 8px">Título sugerido</h3><div class="script-box">${escapeHtml(p.title||p.data.topic)}</div>
-    <h3 style="font:700 13px Manrope;margin:22px 0 8px">Descrição e hashtags</h3><div class="script-box">${escapeHtml(p.description||"")}\n\n${escapeHtml(p.hashtags||"")}</div>
-    <h3 style="font:700 13px Manrope;margin:22px 0 8px">Storyboard sugerido</h3>
-    <div class="scene-list">${p.scenes.map((s,i)=>`<article class="scene"><div class="scene-number">0${i+1}</div><div><strong>${escapeHtml(s.title)}</strong><p><b>Narração:</b> ${escapeHtml(s.voice||"")}</p><p><b>Visual:</b> ${escapeHtml(s.visual)}</p><small>TEXTO NA TELA: ${escapeHtml(s.caption)}</small></div></article>`).join("")}</div>
-    <p class="muted" style="margin-top:15px">Este roteiro é criado por modelos e regras locais no navegador, sem conexão com IA externa. Revise informações, referências e adequação ao seu público antes de publicar.</p>
-  </div>`;
-  $("#copyScript").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(p.script);$("#copyScript").textContent="Copiado ✓";}catch(e){$("#copyScript").textContent="Selecione e copie o texto";}});
-  $("#exportProject").addEventListener("click",()=>downloadFile(`${slug(p.title||p.data.topic)}-viral-studio.json`,JSON.stringify(p,null,2),"application/json"));
-}
-function slug(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"projeto";}
-function downloadFile(name,content,type){const a=document.createElement("a");const url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function card(p){return `<article class="project-card"><div class="project-meta">${new Date(p.created).toLocaleDateString("pt-BR")} • ${escapeHtml(p.data.niche)}</div><h3>${escapeHtml(p.title||p.data.topic)}</h3><p>${escapeHtml(p.script.slice(0,105))}...</p><button class="secondary-btn" data-open="${p.id}">Abrir projeto →</button></article>`;}
-function bindOpen(){document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>{const p=projects.find(x=>x.id===Number(b.dataset.open));if(!p)return;showView("create");$("#resultArea").classList.remove("hidden");renderResult(p);$("#resultArea").scrollIntoView({behavior:"smooth"});}));}
-function renderProjects(){
-  const html=projects.length?projects.map(card).join(""):`<div class="empty-state">Nenhum projeto salvo ainda. Crie seu primeiro roteiro para vê-lo aqui.</div>`;
-  $("#allProjects").innerHTML=html;$("#recentProjects").innerHTML=projects.length?projects.slice(0,3).map(card).join(""):`<div class="empty-state">Ainda não há projetos. Seu primeiro vídeo começa com uma ideia.</div>`;
-  bindOpen();
-}
-renderProjects();
-if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));}
+$('exportBtn').onclick=exportVideo;
+drawPreview();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

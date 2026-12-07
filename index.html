@@ -1,104 +1,46 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10111b">
-  <meta name="description" content="Viral Studio — seu estúdio de vídeos curtos.">
-  <title>Viral Studio</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131c"><meta name="description" content="Editor de vídeos vertical local e gratuito">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+<title>Viral Studio</title>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#" aria-label="Viral Studio início">
-        <span class="brand-mark">V</span>
-        <span>viral<span class="brand-light">studio</span><small>AI VIDEO WORKSPACE</small></span>
-      </a>
-      <div class="workspace-label">WORKSPACE</div>
-      <nav>
-        <button class="nav-item active" data-view="home"><span>▦</span> Visão geral</button>
-        <button class="nav-item" data-view="create"><span>✦</span> Criar vídeo</button>
-        <button class="nav-item" data-view="projects"><span>▤</span> Meus projetos</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="free-card">
-          <span class="free-dot"></span>
-          <strong>Modo gratuito</strong>
-          <p>Primeira versão local. Sem cobrança e sem API externa.</p>
-        </div>
-        <div class="profile"><div class="avatar">VS</div><div><strong>Meu estúdio</strong><small>Projeto pessoal</small></div></div>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark">V</span> Viral Studio</div>
-        <div class="breadcrumb">Workspace <span>/</span> <b id="crumb">Visão geral</b></div>
-        <div class="top-actions"><span class="status"><i></i> Salvamento local ativo</span><button class="avatar small" title="Perfil">VS</button></div>
-      </header>
-
-      <section id="homeView" class="view">
-        <div class="welcome">
-          <div>
-            <div class="eyebrow">SEU ESTÚDIO CRIATIVO</div>
-            <h1>Transforme ideias em<br><span>vídeos que prendem atenção.</span></h1>
-            <p>Planeje roteiros, organize cenas e prepare seus próximos vídeos curtos em um só lugar.</p>
-            <button class="primary-btn" id="startCreate">＋ Criar meu primeiro vídeo</button>
-          </div>
-          <div class="hero-art" aria-hidden="true">
-            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-            <div class="phone">
-              <div class="phone-top"></div><div class="phone-image"><span>IDEIA</span><b>VIRA<br>HISTÓRIA.</b><i>✦</i></div>
-              <div class="phone-lines"><i></i><i></i><i></i></div>
-            </div>
-            <div class="floating-chip chip-a">✦ Roteiro inteligente</div>
-            <div class="floating-chip chip-b">▶ Vídeo vertical</div>
-          </div>
-        </div>
-
-        <div class="section-heading"><div><div class="eyebrow">COMECE POR AQUI</div><h2>Seu processo de criação</h2></div><span class="muted">Da ideia à publicação</span></div>
-        <div class="feature-grid">
-          <article class="feature-card"><div class="feature-icon purple">✦</div><h3>1. Ideia e roteiro</h3><p>Defina o assunto, o público e o estilo da comunicação.</p><span class="feature-state">Disponível nesta versão</span></article>
-          <article class="feature-card"><div class="feature-icon blue">▧</div><h3>2. Cenas e storyboard</h3><p>Transforme o roteiro em cenas com sugestões visuais.</p><span class="feature-state">Disponível nesta versão</span></article>
-          <article class="feature-card"><div class="feature-icon orange">♫</div><h3>3. Voz e edição</h3><p>Prepare narração, legendas e montagem automática.</p><span class="feature-state pending">Próxima etapa</span></article>
-        </div>
-        <div class="section-heading projects-heading"><div><div class="eyebrow">SEU CONTEÚDO</div><h2>Projetos recentes</h2></div><button class="text-btn" id="seeProjects">Ver todos →</button></div>
-        <div id="recentProjects" class="project-grid"><div class="empty-state">Ainda não há projetos. Seu primeiro vídeo começa com uma ideia.</div></div>
-      </section>
-
-      <section id="createView" class="view hidden">
-        <div class="page-heading"><div class="eyebrow">NOVO PROJETO</div><h1>Vamos criar seu vídeo.</h1><p>Conte sua ideia. O Viral Studio organiza o primeiro roteiro e o storyboard.</p></div>
-        <div class="creator-layout">
-          <form id="creatorForm" class="panel creator-form">
-            <div class="panel-title"><span class="step-number">01</span><div><h2>Defina seu conteúdo</h2><p>Escolha o nicho e informe um tema específico para receber roteiro, cenas, título e hashtags.</p></div></div>
-            <label for="topic">Sobre o que será o vídeo?</label>
-            <textarea id="topic" required maxlength="220" placeholder="Ex.: 5 invenções que parecem coisa do futuro..." rows="3"></textarea>
-            <div class="form-row">
-              <div><label for="niche">Nicho</label><select id="niche"><option>Tecnologia</option><option>Curiosidades</option><option>Histórias</option><option>Motivação</option><option>Fé e espiritualidade</option><option>Produtos e vendas</option><option>Educação</option><option>Entretenimento</option></select></div>
-              <div><label for="duration">Duração desejada</label><select id="duration"><option value="30">30 segundos</option><option value="45" selected>45 segundos</option><option value="60">60 segundos</option></select></div>
-            </div>
-            <div class="form-row">
-              <div><label for="platform">Formato</label><select id="platform"><option>TikTok / Reels / Shorts (9:16)</option><option>YouTube horizontal (16:9)</option><option>Quadrado (1:1)</option></select></div>
-              <div><label for="voice">Estilo de narração</label><select id="voice"><option>Feminina — envolvente</option><option>Masculina — confiante</option><option>Neutra — informativa</option></select></div>
-            </div>
-            <label for="tone">Tom do vídeo</label><select id="tone"><option>Dinâmico e curioso</option><option>Emocionante</option><option>Educativo e claro</option><option>Persuasivo para vendas</option><option>Misterioso</option></select>
-            <div class="form-actions"><span class="muted tiny">Tudo é processado neste navegador, sem API externa.</span><button class="primary-btn" type="submit">✦ Gerar roteiro e cenas</button></div>
-          </form>
-          <aside class="panel tips-panel"><div class="tips-icon">✧</div><h3>Uma boa ideia começa com um bom gancho.</h3><p>Os primeiros segundos precisam despertar curiosidade. Prefira uma promessa clara, uma pergunta intrigante ou um fato surpreendente.</p><div class="example"><small>EXEMPLO DE GANCHO</small><strong>“Você provavelmente usa isso todos os dias, mas não sabe o que ele consegue fazer...”</strong></div><div class="privacy-note">🔒 Seus projetos ficam salvos neste navegador.</div></aside>
-        </div>
-        <div id="resultArea" class="result-area hidden"></div>
-      </section>
-
-      <section id="projectsView" class="view hidden">
-        <div class="page-heading"><div class="eyebrow">BIBLIOTECA</div><h1>Meus projetos</h1><p>Todos os roteiros que você criou neste dispositivo.</p></div>
-        <div id="allProjects" class="project-grid"></div>
-      </section>
-      <footer>Viral Studio <span>•</span> versão 0.2.0 <span>•</span> Feito para transformar ideias em histórias.</footer>
-    </main>
-  </div>
-  <script src="app.js"></script>
-</body>
-</html>
+<header class="topbar"><div class="brand"><span class="logo">V</span><div><b>Viral Studio</b><small>Editor de vídeos</small></div></div><span class="local">● Projeto local</span></header>
+<main>
+<section class="intro"><div><p class="eyebrow">ESTÚDIO DE CRIAÇÃO</p><h1>Seu vídeo começa aqui.</h1><p class="muted">Monte cenas, adicione mídia, narração e música. Tudo processado no navegador.</p></div></section>
+<section class="panel">
+<div class="section-head"><div><span class="step">01</span><h2>Texto e cenas</h2></div><button id="splitBtn" class="btn primary">Dividir em cenas</button></div>
+<textarea id="script" rows="5" placeholder="Cole aqui o roteiro pronto. Separe as cenas com parágrafos para ter mais controle."></textarea>
+<div class="hint">Dica: cada parágrafo vira uma cena. Se não houver parágrafos, o texto será dividido em blocos menores.</div>
+</section>
+<section class="panel">
+<div class="section-head"><div><span class="step">02</span><h2>Suas cenas</h2></div><label class="btn secondary filebtn">＋ Adicionar fotos/vídeos<input id="mediaInput" type="file" accept="image/*,video/*" multiple></label></div>
+<div id="mediaBin" class="media-bin"><p class="muted">Suas mídias importadas aparecerão aqui.</p></div>
+<div id="scenes" class="scenes"><div class="empty">Cole um roteiro e toque em “Dividir em cenas”.</div></div>
+</section>
+<section class="panel">
+<div class="section-head"><div><span class="step">03</span><h2>Áudio</h2></div></div>
+<div class="audio-grid">
+<label class="upload-card"><span class="upload-icon">🎙️</span><b>Narração</b><small>Importe um áudio gravado ou gerado por outra ferramenta</small><input id="voiceInput" type="file" accept="audio/*"></label>
+<label class="upload-card"><span class="upload-icon">🎵</span><b>Música de fundo</b><small>Importe sua trilha sonora</small><input id="musicInput" type="file" accept="audio/*"></label>
+</div>
+<div id="audioStatus" class="hint">Nenhum áudio importado.</div>
+</section>
+<section class="panel preview-panel">
+<div class="section-head"><div><span class="step">04</span><h2>Prévia vertical</h2></div><span class="format">9:16 · 1080 × 1920</span></div>
+<div class="preview-wrap"><canvas id="preview" width="1080" height="1920"></canvas></div>
+<div class="transport"><button id="prevBtn" class="btn secondary">◀ Cena</button><span id="sceneCounter">0 / 0</span><button id="nextBtn" class="btn secondary">Cena ▶</button></div>
+<div class="controls">
+<label>Tempo por cena <select id="duration"><option value="3">3 segundos</option><option value="4" selected>4 segundos</option><option value="5">5 segundos</option><option value="6">6 segundos</option><option value="8">8 segundos</option></select></label>
+<label>Estilo de movimento <select id="motion"><option value="zoom">Zoom suave</option><option value="pan">Movimento lateral</option><option value="static">Sem movimento</option></select></label>
+<label class="check"><input id="showCaptions" type="checkbox" checked> Mostrar legendas</label>
+</div>
+<button id="exportBtn" class="btn export">▶ Exportar vídeo</button>
+<p id="exportStatus" class="hint">A exportação grava a prévia em tempo real. O formato disponível depende do navegador.</p>
+</section>
+</main>
+<footer>Viral Studio · versão inicial · seus arquivos permanecem no seu dispositivo</footer>
+<script src="app.js"></script>
+</body></html>

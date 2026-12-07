@@ -1,18 +1,1 @@
-{
-  "name": "Viral Studio",
-  "short_name": "Viral Studio",
-  "description": "Estúdio de criação de vídeos curtos",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#0d0e16",
-  "theme_color": "#10111b",
-  "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
+{"name":"Viral Studio","short_name":"Viral Studio","start_url":"./","display":"standalone","background_color":"#0c0f17","theme_color":"#10131c","icons":[]}
