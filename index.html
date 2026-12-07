@@ -2,59 +2,159 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10131c"><meta name="description" content="Editor de vídeos vertical com busca automática no Pixabay">
+<meta name="theme-color" content="#10131c"><meta name="description" content="Editor de vídeos vertical com Modo Motivacional e busca automática no Pixabay">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
-<title>Viral Studio</title>
+<title>Viral Studio · Modo Motivacional</title>
 </head>
 <body>
-<header class="topbar"><div class="brand"><span class="logo">V</span><div><b>Viral Studio</b><small>Editor de vídeos</small></div></div><span class="local">● Projeto local</span></header>
+<header class="topbar">
+  <div class="brand"><span class="logo">V</span><div><b>Viral Studio</b><small>Editor de vídeos · v4</small></div></div>
+  <span class="local">● Projeto local</span>
+</header>
+
 <main>
-<section class="intro"><div><p class="eyebrow">ESTÚDIO DE CRIAÇÃO</p><h1>Seu vídeo começa aqui.</h1><p class="muted">Monte cenas, encontre vídeos automaticamente no Pixabay e finalize seu vídeo no navegador.</p></div></section>
-<section class="panel">
-<div class="section-head"><div><span class="step">01</span><h2>Texto e cenas</h2></div><button id="splitBtn" class="btn primary">Dividir em cenas</button></div>
-<textarea id="script" rows="5" placeholder="Cole aqui o roteiro pronto. Separe as cenas com parágrafos para ter mais controle."></textarea>
-<div class="hint">Dica: cada parágrafo vira uma cena. Se não houver parágrafos, o texto será dividido em blocos menores.</div>
+<section class="intro">
+  <div>
+    <p class="eyebrow">ESTÚDIO DE CRIAÇÃO · MODO MOTIVACIONAL</p>
+    <h1>Seu vídeo pronto para reter atenção.</h1>
+    <p class="muted">Cortes dinâmicos de 2–3s, narração integrada, legendas sincronizadas com a fala e busca automática no Pixabay.</p>
+  </div>
 </section>
+
+<section class="panel">
+  <div class="section-head">
+    <div><span class="step">01</span><h2>Texto e cenas</h2></div>
+    <div class="head-actions">
+      <button id="sampleBtn" class="btn secondary" title="Carregar roteiro Salmo 139 otimizado">✦ Exemplo Salmo 139</button>
+      <button id="splitBtn" class="btn primary">Dividir em cenas</button>
+    </div>
+  </div>
+  <textarea id="script" rows="6" placeholder="Cole aqui o roteiro pronto. Separe as frases ou parágrafos — o Modo Motivacional cria cortes dinâmicos de 2 a 3 segundos automaticamente."></textarea>
+  <div class="search-preferences top-prefs">
+    <label class="check"><input id="motivationalMode" type="checkbox" checked> <b>Modo Vídeo Motivacional</b> (gancho de 3s, cortes rápidos de 2–3s e CTA final destacado)</label>
+  </div>
+  <div class="hint">Cada bloco de fala mantém sua legenda ativa durante toda a narração daquela frase, mesmo enquanto os vídeos de paisagem trocam a cada 2–3 segundos.</div>
+</section>
+
 <section class="panel pixabay-panel">
-<div class="section-head"><div><span class="step">API</span><h2>Pixabay · busca automática</h2></div><span class="format">Gratuito</span></div>
-<p class="muted small-copy">Configure sua chave uma única vez neste navegador. O Viral Studio buscará vídeos relacionados ao texto de cada cena.</p>
-<div class="key-row"><input id="apiKey" type="password" autocomplete="off" placeholder="Cole aqui sua chave API do Pixabay"><button id="saveKeyBtn" class="btn primary">Salvar chave</button></div>
-<div class="key-actions"><button id="clearKeyBtn" class="btn secondary">Apagar chave deste aparelho</button><small id="keyStatus">A chave ainda não foi configurada.</small></div>
-<div class="privacy-note">A chave fica no armazenamento local deste navegador, não é enviada ao nosso servidor. A chave não fica no código público do GitHub, mas pode ser vista por alguém que tenha acesso ao seu navegador ou às ferramentas de desenvolvedor. Use-a apenas no seu aparelho e não compartilhe o navegador. A busca respeita o limite e o cache de 24 horas do Pixabay.</div>
-<div class="search-preferences">
-<label class="check"><input id="avoidPeople" type="checkbox" checked> Evitar pessoas nas cenas</label>
-<label class="check"><input id="landscapeOnly" type="checkbox" checked> Modo motivacional: somente paisagens e natureza</label>
-<p class="hint">Prioriza montanhas, mar, florestas, céu, estradas e natureza. O filtro depende das etiquetas disponíveis no Pixabay e não garante ausência absoluta de pessoas.</p>
-</div>
-<button id="autoSearchBtn" class="btn auto-search">✦ Buscar e preencher todas as cenas automaticamente</button>
+  <div class="section-head"><div><span class="step">API</span><h2>Pixabay · busca automática</h2></div><span class="format">Gratuito</span></div>
+  <p class="muted small-copy">Configure sua chave uma única vez neste navegador. O Viral Studio buscará clipes distintos para cada cena.</p>
+  <div class="key-row"><input id="apiKey" type="password" autocomplete="off" placeholder="Cole aqui sua chave API do Pixabay"><button id="saveKeyBtn" class="btn primary">Salvar chave</button></div>
+  <div class="key-actions"><button id="clearKeyBtn" class="btn secondary">Apagar chave deste aparelho</button><small id="keyStatus">A chave ainda não foi configurada.</small></div>
+  <div class="privacy-note">A chave fica apenas no armazenamento local deste navegador, nunca no código público do GitHub. A busca respeita o cache de 24 horas do Pixabay.</div>
+  <div class="search-preferences">
+    <label class="check"><input id="avoidPeople" type="checkbox" checked> Evitar pessoas nas cenas</label>
+    <label class="check"><input id="landscapeOnly" type="checkbox" checked> Somente paisagens e natureza (montanhas, mar, florestas, céu)</label>
+  </div>
+  <button id="autoSearchBtn" class="btn auto-search">✦ Buscar e preencher todas as cenas sem repetir</button>
 </section>
+
 <section class="panel">
-<div class="section-head"><div><span class="step">02</span><h2>Suas cenas</h2></div><label class="btn secondary filebtn">＋ Adicionar fotos/vídeos<input id="mediaInput" type="file" accept="image/*,video/*" multiple></label></div>
-<div id="mediaBin" class="media-bin"><p class="muted">Suas mídias importadas aparecerão aqui.</p></div>
-<div id="scenes" class="scenes"><div class="empty">Cole um roteiro e toque em “Dividir em cenas”.</div></div>
+  <div class="section-head"><div><span class="step">02</span><h2>Suas cenas</h2></div><label class="btn secondary filebtn">＋ Adicionar fotos/vídeos<input id="mediaInput" type="file" accept="image/*,video/*" multiple></label></div>
+  <div id="mediaBin" class="media-bin"><p class="muted">Suas mídias importadas aparecerão aqui.</p></div>
+  <div id="scenes" class="scenes"><div class="empty">Cole um roteiro (ou toque em “Exemplo Salmo 139”) e clique em “Dividir em cenas”.</div></div>
 </section>
+
 <section class="panel">
-<div class="section-head"><div><span class="step">03</span><h2>Áudio</h2></div></div>
-<div class="audio-grid">
-<label class="upload-card"><span class="upload-icon">🎙️</span><b>Narração</b><small>Importe um áudio gravado ou gerado por outra ferramenta</small><input id="voiceInput" type="file" accept="audio/*"></label>
-<label class="upload-card"><span class="upload-icon">🎵</span><b>Música de fundo</b><small>Importe sua trilha sonora</small><input id="musicInput" type="file" accept="audio/*"></label>
-</div>
-<div id="audioStatus" class="hint">Nenhum áudio importado.</div>
+  <div class="section-head"><div><span class="step">03</span><h2>Áudio e Narração</h2></div></div>
+
+  <div class="voice-mode-box">
+    <div class="mode-tabs" role="tablist">
+      <button type="button" id="modeTtsBtn" class="mode-tab active">🗣️ Gerar voz natural</button>
+      <button type="button" id="modeUploadBtn" class="mode-tab">📁 Enviar arquivo de fala</button>
+    </div>
+
+    <div id="ttsConfigArea" class="tts-area">
+      <div class="tts-grid">
+        <label>Gênero e perfil da voz
+          <select id="voiceGender">
+            <option value="female" selected>Voz Feminina (suave e acolhedora)</option>
+            <option value="male">Voz Masculina (grave e serena)</option>
+          </select>
+        </label>
+        <label>Voz disponível no navegador
+          <select id="ttsVoiceSelect"><option value="">Carregando vozes…</option></select>
+        </label>
+        <label>Ritmo da fala
+          <select id="ttsRate">
+            <option value="0.88">Calmo (0.88x · ideal para oração)</option>
+            <option value="0.95" selected>Natural (0.95x)</option>
+            <option value="1.05">Dinâmico (1.05x)</option>
+          </select>
+        </label>
+        <div class="tts-test-wrap">
+          <button type="button" id="testVoiceBtn" class="btn secondary">▶ Ouvir prévia da voz</button>
+        </div>
+      </div>
+      <p class="hint">Quando “Gerar voz natural” está ativo, o upload de arquivo de fala fica inativo e o tempo das cenas acompanha automaticamente a duração da narração.</p>
+    </div>
+  </div>
+
+  <div class="audio-grid">
+    <label id="voiceUploadCard" class="upload-card disabled" aria-disabled="true">
+      <span class="upload-icon">🎙️</span>
+      <b>Upload de fala (inativo)</b>
+      <small id="voiceUploadHint">Desative “Gerar voz natural” acima para enviar um MP3/WAV</small>
+      <input id="voiceInput" type="file" accept="audio/*" disabled>
+    </label>
+    <label class="upload-card">
+      <span class="upload-icon">🎵</span>
+      <b>Música de fundo</b>
+      <small>Importe sua trilha instrumental suave</small>
+      <input id="musicInput" type="file" accept="audio/*">
+    </label>
+  </div>
+
+  <div class="volume-grid">
+    <label>Volume da narração <span id="voiceVolLabel">100%</span>
+      <input id="voiceVol" type="range" min="0" max="1.5" step="0.05" value="1">
+    </label>
+    <label>Volume da música de fundo <span id="musicVolLabel">18%</span>
+      <input id="musicVol" type="range" min="0" max="0.8" step="0.02" value="0.18">
+    </label>
+  </div>
+  <div id="audioStatus" class="hint">Modo ativo: Voz natural gerada automaticamente.</div>
 </section>
+
 <section class="panel preview-panel">
-<div class="section-head"><div><span class="step">04</span><h2>Prévia vertical</h2></div><span class="format">9:16 · 1080 × 1920</span></div>
-<div class="preview-wrap"><canvas id="preview" width="1080" height="1920"></canvas></div>
-<div class="transport"><button id="prevBtn" class="btn secondary">◀ Cena</button><span id="sceneCounter">0 / 0</span><button id="nextBtn" class="btn secondary">Cena ▶</button></div>
-<div class="controls">
-<label>Tempo por cena <select id="duration"><option value="3">3 segundos</option><option value="4" selected>4 segundos</option><option value="5">5 segundos</option><option value="6">6 segundos</option><option value="8">8 segundos</option></select></label>
-<label>Estilo de movimento <select id="motion"><option value="zoom">Zoom suave</option><option value="pan">Movimento lateral</option><option value="static">Sem movimento</option></select></label>
-<label>Transição entre cenas <select id="transition"><option value="dissolve" selected>Suave (dissolver)</option><option value="fade">Fade para preto</option><option value="cut">Corte direto</option></select></label>
-<label class="check"><input id="showCaptions" type="checkbox" checked> Mostrar legendas</label>
-</div>
-<button id="exportBtn" class="btn export">▶ Exportar vídeo</button>
-<p id="exportStatus" class="hint">A exportação grava a prévia em tempo real. O formato disponível depende do navegador.</p>
+  <div class="section-head"><div><span class="step">04</span><h2>Prévia vertical</h2></div><span class="format">9:16 · 1080 × 1920</span></div>
+  <div class="preview-wrap"><canvas id="preview" width="1080" height="1920"></canvas></div>
+  <div class="transport">
+    <button id="prevBtn" class="btn secondary">◀ Cena</button>
+    <span id="sceneCounter">0 / 0</span>
+    <button id="nextBtn" class="btn secondary">Cena ▶</button>
+  </div>
+  <div class="controls">
+    <label>Ritmo de corte visual
+      <select id="duration">
+        <option value="2.5" selected>Dinâmico (2,5s por cena)</option>
+        <option value="3">Rápido (3s por cena)</option>
+        <option value="4">Padrão (4s por cena)</option>
+        <option value="5">Calmo (5s por cena)</option>
+      </select>
+    </label>
+    <label>Estilo de movimento
+      <select id="motion">
+        <option value="zoom" selected>Zoom cinematográfico</option>
+        <option value="pan">Movimento lateral</option>
+        <option value="static">Sem movimento</option>
+      </select>
+    </label>
+    <label>Transição entre cenas
+      <select id="transition">
+        <option value="dissolve" selected>Suave (dissolver sem misturar texto)</option>
+        <option value="fade">Fade para preto</option>
+        <option value="cut">Corte direto</option>
+      </select>
+    </label>
+    <label class="check"><input id="showCaptions" type="checkbox" checked> Mostrar legendas sincronizadas com a narração</label>
+  </div>
+  <button id="exportBtn" class="btn export">▶ Exportar vídeo</button>
+  <p id="exportStatus" class="hint">A exportação grava vídeo e áudio sincronizados em tempo real.</p>
 </section>
 </main>
-<footer>Viral Studio · busca de vídeos Pixabay · seus arquivos permanecem no seu dispositivo</footer>
+
+<footer>Viral Studio v4 · Modo Vídeo Motivacional · seus arquivos permanecem no seu dispositivo</footer>
 <script src="app.js"></script>
-</body></html>
+</body>
+</html>

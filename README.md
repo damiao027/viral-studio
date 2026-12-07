@@ -1,39 +1,18 @@
-# Viral Studio v2 — Pixabay
+# Viral Studio v4 — Modo Vídeo Motivacional
 
-Editor PWA mobile-first para GitHub Pages, com busca de vídeos por cena pela API oficial do Pixabay.
+Editor PWA mobile-first para GitHub Pages com **Modo Vídeo Motivacional**, geração de voz natural (feminina e masculina), upload de narração/trilha sonora, legendas sincronizadas sem sobreposição e busca automática de paisagens sem pessoas no Pixabay.
 
-## Atualizar no GitHub Pages
-1. Baixe e descompacte este ZIP.
+## Como atualizar no GitHub Pages
+1. Baixe e descompacte o arquivo `viral-studio-v4.zip`.
 2. Abra seu repositório `viral-studio` no GitHub.
-3. Entre em `Add file` → `Upload files`.
-4. Envie os seis arquivos desta pasta para a raiz do repositório, substituindo os arquivos antigos de mesmo nome.
-5. Toque em `Commit changes`.
-6. Abra o site do GitHub Pages e atualize. Se a versão antiga continuar aparecendo, feche a aba e abra novamente.
+3. Clique em **Add file** → **Upload files**.
+4. Arraste os 6 arquivos (`index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `sw.js`, `README.md`) para a raiz do repositório, substituindo os anteriores.
+5. Clique em **Commit changes**.
+6. Abra o link do GitHub Pages e recarregue a página (o Service Worker atualizará automaticamente para `v4`).
 
-## Configurar o Pixabay
-1. Abra o Viral Studio no navegador em que deseja usar o editor.
-2. Na seção `Pixabay · busca automática`, cole sua chave API e toque em `Salvar chave`.
-3. Cole o roteiro e toque em `Dividir em cenas`.
-4. Toque em `Buscar e preencher todas as cenas automaticamente` ou busque vídeo individualmente em cada cena.
-5. Confira os resultados e, se necessário, toque em `Usar` para escolher outro clipe. Os resultados incluem link para a página do criador no Pixabay.
-
-A chave é guardada no armazenamento local do navegador, não no código do GitHub. Não a compartilhe nem a publique. Ela pode ser vista por alguém com acesso ao seu aparelho/navegador e pelas ferramentas de desenvolvedor. Para uma aplicação pública multiusuário, use um backend/proxy com segredo protegido.
-
-## Recursos
-- Divide roteiro em cenas por parágrafo ou blocos de frases.
-- Busca clipes de vídeo por texto de cada cena e tenta evitar repetir o mesmo clipe no projeto.
-- Prioriza resultados verticais quando disponíveis.
-- Importa imagens, vídeos, narração e música locais.
-- Permite editar, reordenar e excluir cenas.
-- Prévia vertical 9:16 com legenda e movimento simples.
-- Exporta em tempo real via MediaRecorder, conforme os formatos suportados pelo navegador.
-
-## Limitações
-Os vídeos encontrados são clipes de biblioteca, não vídeos exclusivos gerados por IA; outras pessoas também podem usar o mesmo material. A busca usa a API gratuita do Pixabay, sujeita aos limites e regras oficiais: cache de 24 horas, limite padrão de 100 requisições por 60 segundos e proibição de downloads sistemáticos em massa. Vídeos remotos podem ter restrições de CORS no navegador; se a prévia ou exportação falhar, abra o link do Pixabay, baixe o clipe e importe-o no editor como arquivo local. A exportação pode ser pesada em celulares e o formato MP4 depende do navegador.
-
-
-## Atualização v3
-- Transição entre cenas: dissolver (sobreposição gradual), fade para preto ou corte direto.
-- Exportação revisada com espera pelo encerramento do MediaRecorder, validação do arquivo e limpeza dos recursos. O formato final depende do navegador (normalmente WebM no Chrome Android).
-- Preferências de busca: evitar pessoas e modo motivacional com paisagens/natureza. Os filtros usam as etiquetas/categorias do Pixabay e não garantem 100% de exclusão de pessoas em todo clipe.
-- Se um vídeo remoto bloquear a captura por restrição de CORS, baixe-o pela página do Pixabay e importe o arquivo no editor antes de exportar.
+## Novidades da v4 (Modo Vídeo Motivacional)
+- **Voz Natural (Feminina e Masculina) + Upload de Áudio:** Escolha gerar voz diretamente no navegador (inativando automaticamente o upload de fala para evitar conflito) ou alterne para enviar seu próprio arquivo MP3/WAV, sempre com controle independente de volume para fala e música de fundo.
+- **Legendas contínuas durante a narração:** Blocos de fala maiores são divididos em cortes visuais dinâmicos de 2 a 3 segundos, mas a legenda permanece estável e legível na tela enquanto a narração daquela frase continuar.
+- **Transições sem sobreposição de texto:** O efeito dissolver ocorre apenas entre os vídeos/imagens de fundo, enquanto a legenda entra e sai suavemente sem nunca misturar dois textos.
+- **Gancho e CTA destacados:** A primeira cena (gancho de 3s) e a última cena (CTA final) recebem destaque visual e tipográfico automático, posicionados na área segura do formato vertical 9:16.
+- **Diversidade de paisagens sem pessoas:** Variação automática de termos de natureza por cena e bloqueio de repetição de clipes no mesmo projeto.
