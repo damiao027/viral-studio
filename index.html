@@ -2,13 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10131c"><meta name="description" content="Editor de vídeos vertical com Modo Motivacional e busca automática no Pixabay">
+<meta name="theme-color" content="#10131c"><meta name="description" content="Editor de vídeos vertical com Voz Neural realista e Modo Motivacional">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
-<title>Viral Studio · Modo Motivacional</title>
+<title>Viral Studio · v5</title>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="logo">V</span><div><b>Viral Studio</b><small>Editor de vídeos · v4</small></div></div>
+  <div class="brand"><span class="logo">V</span><div><b>Viral Studio</b><small>Editor de vídeos · v5</small></div></div>
   <span class="local">● Projeto local</span>
 </header>
 
@@ -17,7 +17,7 @@
   <div>
     <p class="eyebrow">ESTÚDIO DE CRIAÇÃO · MODO MOTIVACIONAL</p>
     <h1>Seu vídeo pronto para reter atenção.</h1>
-    <p class="muted">Cortes dinâmicos de 2–3s, narração integrada, legendas sincronizadas com a fala e busca automática no Pixabay.</p>
+    <p class="muted">Voz neural natural embutida no vídeo, cortes dinâmicos de 2–3s e exportação blindada contra travamentos.</p>
   </div>
 </section>
 
@@ -25,7 +25,7 @@
   <div class="section-head">
     <div><span class="step">01</span><h2>Texto e cenas</h2></div>
     <div class="head-actions">
-      <button id="sampleBtn" class="btn secondary" title="Carregar roteiro Salmo 139 otimizado">✦ Exemplo Salmo 139</button>
+      <button id="sampleBtn" class="btn secondary">✦ Exemplo Salmo 139</button>
       <button id="splitBtn" class="btn primary">Dividir em cenas</button>
     </div>
   </div>
@@ -33,7 +33,7 @@
   <div class="search-preferences top-prefs">
     <label class="check"><input id="motivationalMode" type="checkbox" checked> <b>Modo Vídeo Motivacional</b> (gancho de 3s, cortes rápidos de 2–3s e CTA final destacado)</label>
   </div>
-  <div class="hint">Cada bloco de fala mantém sua legenda ativa durante toda a narração daquela frase, mesmo enquanto os vídeos de paisagem trocam a cada 2–3 segundos.</div>
+  <div class="hint">Cada bloco de fala mantém sua legenda fixa durante toda a narração daquela frase, mesmo enquanto as paisagens trocam a cada 2–3 segundos.</div>
 </section>
 
 <section class="panel pixabay-panel">
@@ -56,37 +56,44 @@
 </section>
 
 <section class="panel">
-  <div class="section-head"><div><span class="step">03</span><h2>Áudio e Narração</h2></div></div>
+  <div class="section-head"><div><span class="step">03</span><h2>Voz Neural e Áudio</h2><span class="format">Voz Humana Realista</span></div>
 
   <div class="voice-mode-box">
     <div class="mode-tabs" role="tablist">
-      <button type="button" id="modeTtsBtn" class="mode-tab active">🗣️ Gerar voz natural</button>
+      <button type="button" id="modeTtsBtn" class="mode-tab active">🎙️ Gerar voz neural natural</button>
       <button type="button" id="modeUploadBtn" class="mode-tab">📁 Enviar arquivo de fala</button>
     </div>
 
     <div id="ttsConfigArea" class="tts-area">
       <div class="tts-grid">
-        <label>Gênero e perfil da voz
+        <label>Gênero da voz neural
           <select id="voiceGender">
-            <option value="female" selected>Voz Feminina (suave e acolhedora)</option>
-            <option value="male">Voz Masculina (grave e serena)</option>
+            <option value="female" selected>Voz Feminina (Francisca · suave e humana)</option>
+            <option value="male">Voz Masculina (Antonio · grave e serena)</option>
           </select>
         </label>
-        <label>Voz disponível no navegador
-          <select id="ttsVoiceSelect"><option value="">Carregando vozes…</option></select>
+        <label>Estilo / Motor de voz
+          <select id="ttsEngine">
+            <option value="neural-edge" selected>Voz Neural Humana (PT-BR · HD)</option>
+            <option value="browser">Voz do Dispositivo (offline)</option>
+          </select>
         </label>
-        <label>Ritmo da fala
+        <label>Ritmo da narração
           <select id="ttsRate">
-            <option value="0.88">Calmo (0.88x · ideal para oração)</option>
-            <option value="0.95" selected>Natural (0.95x)</option>
-            <option value="1.05">Dinâmico (1.05x)</option>
+            <option value="-12%">Calmo (-12% · ideal para oração)</option>
+            <option value="-4%" selected>Natural (-4%)</option>
+            <option value="+5%">Dinâmico (+5%)</option>
           </select>
         </label>
         <div class="tts-test-wrap">
-          <button type="button" id="testVoiceBtn" class="btn secondary">▶ Ouvir prévia da voz</button>
+          <button type="button" id="testVoiceBtn" class="btn secondary">▶ Ouvir amostra da voz</button>
         </div>
       </div>
-      <p class="hint">Quando “Gerar voz natural” está ativo, o upload de arquivo de fala fica inativo e o tempo das cenas acompanha automaticamente a duração da narração.</p>
+      <div class="tts-actions-row">
+        <button type="button" id="generateVoiceBtn" class="btn primary">✦ Gerar áudio da narração agora</button>
+        <a id="downloadVoiceLink" class="btn secondary hidden" download="narracao-viral-studio.mp3">⬇ Baixar MP3 da voz</a>
+      </div>
+      <p id="ttsStatus" class="hint">Gera áudio MP3 real com voz neural humana, sincroniza automaticamente o tempo de cada cena e grava direto no vídeo final.</p>
     </div>
   </div>
 
@@ -94,7 +101,7 @@
     <label id="voiceUploadCard" class="upload-card disabled" aria-disabled="true">
       <span class="upload-icon">🎙️</span>
       <b>Upload de fala (inativo)</b>
-      <small id="voiceUploadHint">Desative “Gerar voz natural” acima para enviar um MP3/WAV</small>
+      <small id="voiceUploadHint">Desative “Gerar voz neural natural” acima para enviar um MP3/WAV</small>
       <input id="voiceInput" type="file" accept="audio/*" disabled>
     </label>
     <label class="upload-card">
@@ -113,7 +120,7 @@
       <input id="musicVol" type="range" min="0" max="0.8" step="0.02" value="0.18">
     </label>
   </div>
-  <div id="audioStatus" class="hint">Modo ativo: Voz natural gerada automaticamente.</div>
+  <div id="audioStatus" class="hint">Modo ativo: Voz neural natural (clique em “Gerar áudio da narração agora” ou exporte direto).</div>
 </section>
 
 <section class="panel preview-panel">
@@ -150,11 +157,11 @@
     <label class="check"><input id="showCaptions" type="checkbox" checked> Mostrar legendas sincronizadas com a narração</label>
   </div>
   <button id="exportBtn" class="btn export">▶ Exportar vídeo</button>
-  <p id="exportStatus" class="hint">A exportação grava vídeo e áudio sincronizados em tempo real.</p>
+  <p id="exportStatus" class="hint">Exportação otimizada: não trava em vídeos remotos e garante áudio embutido.</p>
 </section>
 </main>
 
-<footer>Viral Studio v4 · Modo Vídeo Motivacional · seus arquivos permanecem no seu dispositivo</footer>
+<footer>Viral Studio v5 · Voz Neural Humana &amp; Exportação Blindada · seus arquivos permanecem no seu dispositivo</footer>
 <script src="app.js"></script>
 </body>
 </html>

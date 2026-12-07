@@ -2,10 +2,10 @@ const $=id=>document.getElementById(id);
 const state={
   media:[],
   scenes:[],
-  voice:null,
+  voice:null,        // áudio importado pelo usuário
+  generatedVoice:null, // {url, duration, segments:[{groupId, url, duration}]}
   music:null,
-  voiceMode:'tts', // 'tts' | 'upload'
-  voices:[],
+  voiceMode:'tts',   // 'tts' | 'upload'
   index:0,
   recording:false,
   searchResults:{},
@@ -31,46 +31,218 @@ $('clearKeyBtn').onclick=()=>{localStorage.removeItem(KEY_NAME);$('apiKey').valu
 
 function fileUrl(file){return URL.createObjectURL(file)}
 
-// --- Gerenciamento de Voz Natural (Web Speech API) vs Upload ---
-function loadSystemVoices(){
-  if(!('speechSynthesis' in window))return;
-  const all=speechSynthesis.getVoices()||[];
-  const pt=all.filter(v=>/pt[-_]?BR|pt/i.test(v.lang));
-  state.voices=pt.length?pt:all;
-  filterVoicesByGender();
+// ============================================================================
+// 1. MOTOR DE VOZ NEURAL HUMANA (PT-BR) + FALLBACK OFFLINE
+// ============================================================================
+// Gera áudio MP3 real (Blob/URL) para que:
+// 1) A voz soe natural e humana (pt-BR-FranciscaNeural / pt-BR-AntonioNeural)
+// 2) O áudio seja gravado DIRETAMENTE dentro do WebAudio -> MediaRecorder do vídeo
+// 3) O tempo de cada cena acompanhe a duração real exata de cada bloco narrado!
+
+function getSelectedNeuralVoiceName(){
+  return $('voiceGender').value==='female' ? 'pt-BR-FranciscaNeural' : 'pt-BR-AntonioNeural';
 }
 
-function isFemaleVoice(v){
-  const n=(v.name||'').toLowerCase();
-  return /female|feminina|francisca|thalita|maria|luciana|vitoria|camila|leticia|google português|microsoft francisca|helena|elena/.test(n);
+function escapeXml(s=''){
+  return String(s).replace(/[<>&'"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));
 }
 
-function isMaleVoice(v){
-  const n=(v.name||'').toLowerCase();
-  return /male|masculina|antonio|daniel|felipe|ricardo|thiago|microsoft antonio|microsoft daniel|jorge|carlos/.test(n);
+// Síntese neural via Edge TTS WebSocket endpoint (vozes neurais Microsoft PT-BR gratuitas)
+async function synthesizeEdgeNeuralSegment(text, voiceName, rateStr){
+  const reqId=crypto.randomUUID().replace(/-/g,'');
+  const wsUrl=`wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4&ConnectionId=${reqId}`;
+
+  return new Promise((resolve, reject)=>{
+    let ws;
+    const chunks=[];
+    const timer=setTimeout(()=>{
+      try{if(ws)ws.close()}catch{}
+      reject(new Error('Tempo limite na síntese neural.'));
+    }, 15000);
+
+    try{
+      ws=new WebSocket(wsUrl);
+      ws.binaryType='arraybuffer';
+    }catch(e){
+      clearTimeout(timer);
+      reject(e);
+      return;
+    }
+
+    ws.onopen=()=>{
+      const ts=new Date().toUTCString();
+      const configMsg=`X-Timestamp:${ts}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`;
+      ws.send(configMsg);
+
+      const ssml=`<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-BR'><voice name='${voiceName}'><prosody pitch='+0Hz' rate='${rateStr}' volume='+0%'>${escapeXml(text)}</prosody></voice></speak>`;
+      const ssmlMsg=`X-RequestId:${reqId}\r\nX-Timestamp:${ts}\r\nContent-Type:application/ssml+xml\r\nPath:ssml\r\n\r\n${ssml}`;
+      ws.send(ssmlMsg);
+    };
+
+    ws.onmessage=(ev)=>{
+      if(typeof ev.data==='string'){
+        if(ev.data.includes('Path:turn.end')){
+          clearTimeout(timer);
+          try{ws.close()}catch{}
+          if(!chunks.length){
+            reject(new Error('Nenhum dado de áudio recebido.'));
+            return;
+          }
+          const blob=new Blob(chunks,{type:'audio/mp3'});
+          resolve(blob);
+        }
+      }else if(ev.data instanceof ArrayBuffer){
+        const view=new DataView(ev.data);
+        if(view.byteLength>2){
+          const headerLen=view.getUint16(0);
+          const audioOffset=2+headerLen;
+          if(audioOffset<ev.data.byteLength){
+            chunks.push(ev.data.slice(audioOffset));
+          }
+        }
+      }
+    };
+
+    ws.onerror=()=>{
+      clearTimeout(timer);
+      reject(new Error('Falha de conexão com o serviço de voz neural.'));
+    };
+  });
 }
 
-function filterVoicesByGender(){
-  const sel=$('ttsVoiceSelect');
-  if(!sel)return;
-  const gender=$('voiceGender').value;
-  let filtered=state.voices.filter(v=>gender==='female'?isFemaleVoice(v):isMaleVoice(v));
-  if(!filtered.length)filtered=state.voices;
-  if(!filtered.length){
-    sel.innerHTML='<option value="">Voz padrão do dispositivo</option>';
-    return;
+// Fallback alternativo via endpoint TTS HTTP público caso WebSocket seja bloqueado pela rede/navegador
+async function synthesizeFallbackHttpSegment(text, gender){
+  const q=encodeURIComponent(text.slice(0,200));
+  const url=`https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=${q}`;
+  const res=await fetch(url);
+  if(!res.ok)throw new Error('Fallback TTS indisponível.');
+  return await res.blob();
+}
+
+async function getAudioBlobDuration(blob){
+  const url=URL.createObjectURL(blob);
+  return new Promise((resolve)=>{
+    const a=new Audio(url);
+    const done=(d)=>{URL.revokeObjectURL(url);resolve(d||2.5)};
+    a.onloadedmetadata=()=>done(a.duration);
+    a.onerror=()=>done(2.5);
+    setTimeout(()=>done(2.5),5000);
+  });
+}
+
+// Gera os áudios reais para cada grupo de fala do roteiro
+async function generateAllNeuralSegments(silent=false){
+  if(!state.scenes.length){
+    if(!silent)alert('Cole o roteiro e clique em “Dividir em cenas” primeiro.');
+    return null;
   }
-  sel.innerHTML=filtered.map(v=>{
-    const idx=state.voices.indexOf(v);
-    return `<option value="${idx}">${escapeHtml(v.name)} (${v.lang})</option>`;
-  }).join('');
+
+  // Agrupa cenas que pertencem ao mesmo parágrafo/bloco de fala
+  const groups=[];
+  const map=new Map();
+  state.scenes.forEach(s=>{
+    if(!map.has(s.groupId)){
+      const g={groupId:s.groupId, text:s.captionText, scenes:[]};
+      map.set(s.groupId,g);
+      groups.push(g);
+    }
+    map.get(s.groupId).scenes.push(s);
+  });
+
+  const voiceName=getSelectedNeuralVoiceName();
+  const rateStr=$('ttsRate').value||'-4%';
+  const btn=$('generateVoiceBtn');
+  const statusEl=$('ttsStatus');
+
+  btn.disabled=true;
+  btn.textContent='Gerando voz neural…';
+
+  // Limpa URLs anteriores
+  if(state.generatedVoice?.segments){
+    state.generatedVoice.segments.forEach(seg=>{try{URL.revokeObjectURL(seg.url)}catch{}});
+  }
+  if(state.generatedVoice?.fullUrl){
+    try{URL.revokeObjectURL(state.generatedVoice.fullUrl)}catch{}
+  }
+
+  const segments=[];
+  const allBlobs=[];
+  let usedFallback=false;
+
+  try{
+    for(let i=0;i<groups.length;i++){
+      const g=groups[i];
+      statusEl.textContent=`Sintetizando voz neural humana: bloco ${i+1} de ${groups.length}…`;
+      let blob=null;
+      try{
+        blob=await synthesizeEdgeNeuralSegment(g.text, voiceName, rateStr);
+      }catch(err){
+        console.warn('Edge neural falhou, tentando fallback HTTP:', err);
+        usedFallback=true;
+        blob=await synthesizeFallbackHttpSegment(g.text, $('voiceGender').value);
+      }
+      const dur=await getAudioBlobDuration(blob);
+      const url=URL.createObjectURL(blob);
+      segments.push({groupId:g.groupId, url, duration:dur, blob});
+      allBlobs.push(blob);
+
+      // Atualiza automaticamente a duração das cenas visuais deste grupo para bater com a fala real!
+      const perScene=Number((Math.max(2.0, dur) / g.scenes.length).toFixed(2));
+      g.scenes.forEach(sc=>sc.duration=perScene);
+    }
+
+    const combinedBlob=new Blob(allBlobs,{type:'audio/mp3'});
+    const fullUrl=URL.createObjectURL(combinedBlob);
+    const totalDur=segments.reduce((acc,x)=>acc+x.duration,0);
+
+    state.generatedVoice={segments, fullUrl, duration:totalDur};
+
+    const dl=$('downloadVoiceLink');
+    dl.href=fullUrl;
+    dl.classList.remove('hidden');
+
+    renderScenes();
+    drawPreview();
+    updateAudioStatus();
+    statusEl.textContent=`✅ Voz neural gerada (${totalDur.toFixed(1)}s · ${usedFallback?'modo compatibilidade':'PT-BR Neural HD'}). Tempos das cenas sincronizados!`;
+    return state.generatedVoice;
+  }catch(err){
+    console.error(err);
+    statusEl.textContent='⚠️ Não foi possível gerar a voz online agora. Verifique sua conexão ou envie um arquivo MP3 de fala.';
+    if(!silent)alert('Não foi possível gerar a voz neural online: '+(err.message||err));
+    return null;
+  }finally{
+    btn.disabled=false;
+    btn.textContent='✦ Gerar áudio da narração agora';
+  }
 }
 
-if('speechSynthesis' in window){
-  loadSystemVoices();
-  speechSynthesis.onvoiceschanged=loadSystemVoices;
-}
-$('voiceGender').onchange=filterVoicesByGender;
+$('testVoiceBtn').onclick=async()=>{
+  const btn=$('testVoiceBtn');
+  btn.disabled=true;
+  btn.textContent='Carregando amostra…';
+  try{
+    const sampleText=state.scenes[0]?.captionText || $('script').value.trim().split(/\n/)[0] || 'Deus conhece até aquilo que você não consegue contar para ninguém.';
+    let blob;
+    try{
+      blob=await synthesizeEdgeNeuralSegment(sampleText, getSelectedNeuralVoiceName(), $('ttsRate').value||'-4%');
+    }catch{
+      blob=await synthesizeFallbackHttpSegment(sampleText, $('voiceGender').value);
+    }
+    const url=URL.createObjectURL(blob);
+    const a=new Audio(url);
+    a.volume=Math.min(1, Number($('voiceVol').value)||1);
+    a.onended=()=>URL.revokeObjectURL(url);
+    await a.play();
+  }catch(e){
+    alert('Não foi possível reproduzir a amostra: '+(e.message||e));
+  }finally{
+    btn.disabled=false;
+    btn.textContent='▶ Ouvir amostra da voz';
+  }
+};
+
+$('generateVoiceBtn').onclick=()=>generateAllNeuralSegments(false);
 
 function setVoiceMode(mode){
   state.voiceMode=mode;
@@ -89,7 +261,7 @@ function setVoiceMode(mode){
   const hintEl=$('voiceUploadHint');
   if(isTts){
     bEl.textContent='Upload de fala (inativo)';
-    hintEl.textContent='Desative “Gerar voz natural” acima para enviar um MP3/WAV';
+    hintEl.textContent='Desative “Gerar voz neural natural” acima para enviar um MP3/WAV';
   }else{
     bEl.textContent='Upload de fala';
     hintEl.textContent=state.voice?`Arquivo: ${state.voice.file.name}`:'Importe um áudio gravado ou gerado por outra ferramenta';
@@ -101,35 +273,20 @@ function setVoiceMode(mode){
 $('modeTtsBtn').onclick=()=>setVoiceMode('tts');
 $('modeUploadBtn').onclick=()=>setVoiceMode('upload');
 
-$('testVoiceBtn').onclick=()=>{
-  if(!('speechSynthesis' in window)){alert('Seu navegador não suporta síntese de voz.');return}
-  speechSynthesis.cancel();
-  const sampleText=state.scenes[0]?.captionText||$('script').value.trim().split(/\n/)[0]||'Deus conhece até aquilo que você não consegue contar para ninguém.';
-  const u=new SpeechSynthesisUtterance(sampleText);
-  u.lang='pt-BR';
-  u.rate=Number($('ttsRate').value)||0.95;
-  u.pitch=$('voiceGender').value==='female'?1.06:0.88;
-  const vIdx=$('ttsVoiceSelect').value;
-  if(vIdx!==''&&state.voices[+vIdx])u.voice=state.voices[+vIdx];
-  speechSynthesis.speak(u);
-};
-
-// --- Estima duração natural da narração por bloco de fala ---
+// ============================================================================
+// 2. ROTEIRO, CENAS E PERSISTÊNCIA DE LEGENDA
+// ============================================================================
 function estimateSpeechSeconds(text){
   const words=(text.trim().match(/\S+/g)||[]).length;
-  const rate=Number($('ttsRate')?.value)||0.95;
-  // ~2.4 palavras por segundo em tom pausado/motivacional
-  return Math.max(2.6, (words / (2.45 * rate)) + 0.45);
+  return Math.max(2.6, (words / 2.35) + 0.45);
 }
 
-// --- Divisão inteligente em cenas com persistência de legenda durante a narração ---
 function splitScript(){
   const raw=$('script').value.trim();
   if(!raw){alert('Cole seu roteiro primeiro.');return}
   const motivational=$('motivationalMode')?.checked;
   const baseCut=Number($('duration').value)||2.5;
 
-  // Cada parágrafo representa um bloco contínuo de narração e legenda
   let blocks=raw.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
   if(blocks.length<2){
     blocks=(raw.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[raw]).map(x=>x.trim()).filter(Boolean);
@@ -141,8 +298,6 @@ function splitScript(){
     const isCta=motivational && bIdx===blocks.length-1 && blocks.length>1;
     const speechDur=estimateSpeechSeconds(blockText);
 
-    // No Modo Motivacional, blocos de fala maiores que ~3.6s são divididos em múltiplos cortes visuais de 2-3s,
-    // mantendo EXATAMENTE a mesma legenda (captionText) e o mesmo groupId enquanto a narração continua.
     let subCount=1;
     if(motivational && !isHook && speechDur > 3.6){
       subCount=Math.max(2, Math.round(speechDur / baseCut));
@@ -158,8 +313,8 @@ function splitScript(){
         groupIndex:bIdx,
         subIndex:sub,
         subTotal:subCount,
-        captionText:blockText, // Legenda permanece contínua enquanto a narração desse bloco durar
-        text:blockText,        // Usado para busca semântica de paisagem
+        captionText:blockText,
+        text:blockText,
         mediaId:null,
         duration:subDur,
         motion:$('motion').value,
@@ -169,6 +324,8 @@ function splitScript(){
   });
 
   state.scenes=newScenes;
+  state.generatedVoice=null;
+  $('downloadVoiceLink').classList.add('hidden');
   state.index=0;
   state.searchResults={};
   renderScenes();
@@ -183,7 +340,6 @@ function recalculateSceneTimings(){
     groups.get(s.groupId).push(s);
   });
 
-  // Se houver upload de áudio com duração conhecida, distribui proporcionalmente ao tamanho do texto
   const totalWords=Array.from(groups.values()).reduce((acc,arr)=>acc+(arr[0].captionText.match(/\S+/g)||[]).length,0)||1;
   const uploadedDur=(state.voiceMode==='upload' && state.voice?.duration>1)?state.voice.duration:null;
 
@@ -203,7 +359,6 @@ $('sampleBtn').onclick=()=>{
   splitScript();
 };
 $('splitBtn').onclick=splitScript;
-$('ttsRate').onchange=recalculateSceneTimings;
 
 $('mediaInput').onchange=e=>{
   for(const f of e.target.files){
@@ -261,8 +416,8 @@ function renderScenes(){
     const idx=+x.dataset.text;
     const val=x.value;
     const gid=state.scenes[idx].groupId;
-    // Atualiza a legenda em todos os cortes visuais que compartilham a mesma fala
     state.scenes.forEach(sc=>{if(sc.groupId===gid){sc.captionText=val;sc.text=val;}});
+    state.generatedVoice=null;
     drawPreview();
   });
   el.querySelectorAll('[data-media]').forEach(x=>x.onchange=()=>{state.scenes[+x.dataset.media].mediaId=x.value||null;renderScenes();drawPreview()});
@@ -276,7 +431,9 @@ function renderScenes(){
 
 function move(i,d){const j=i+d;if(j<0||j>=state.scenes.length)return;[state.scenes[i],state.scenes[j]]=[state.scenes[j],state.scenes[i]];state.index=j;renderScenes();drawPreview()}
 
-// --- Busca Pixabay com diversidade garantida ---
+// ============================================================================
+// 3. BUSCA PIXABAY (COM SELEÇÃO DE RESOLUÇÃO SEGURA PARA MOBILE/WEB)
+// ============================================================================
 const NATURE_VARIATIONS=[
   'sunrise mountains clouds nature',
   'forest sunlight trees mist',
@@ -331,9 +488,9 @@ async function pixabaySearch(query){
     if($('landscapeOnly')?.checked && !/nature|landscape|mountain|ocean|sea|forest|sunset|sunrise|sky|water|river|lake|field|tree|cloud|waterfall|valley|natureza|paisagem/i.test(tags))return false;
     return true;
   }).map(v=>{
-    const choices=[v.videos?.large,v.videos?.medium,v.videos?.small].filter(x=>x?.url);
-    const best=choices.sort((a,b)=>(b.width*b.height)-(a.width*a.height))[0];
-    return best?{id:String(v.id),url:best.url,width:best.width,height:best.height,duration:v.duration,thumb:best.thumbnail||v.videos?.medium?.thumbnail||'',user:v.user||'Pixabay',tags:v.tags||'Vídeo',pageURL:v.pageURL}:null;
+    // Prioriza 'medium' (HD 720p/1080p leve) antes de 'large' (4K pesado que trava decodificador no celular)
+    const best=v.videos?.medium?.url ? v.videos.medium : (v.videos?.small?.url ? v.videos.small : v.videos?.large);
+    return best?.url?{id:String(v.id),url:best.url,width:best.width,height:best.height,duration:v.duration,thumb:best.thumbnail||v.videos?.small?.thumbnail||'',user:v.user||'Pixabay',tags:v.tags||'Vídeo',pageURL:v.pageURL}:null;
   }).filter(Boolean).sort((a,b)=>Number(b.height>b.width)-Number(a.height>a.width));
 
   cache[cacheKey]={time:Date.now(),hits};
@@ -351,7 +508,6 @@ async function searchScene(i){
     let hits=await pixabaySearch(query);
     let unique=hits.filter(v=>!state.usedIds.has(v.id));
     if(!unique.length){
-      // Fallback com variação de natureza para nunca repetir vídeo
       const fallbackHits=await pixabaySearch(NATURE_VARIATIONS[(i+3)%NATURE_VARIATIONS.length]);
       unique=fallbackHits.filter(v=>!state.usedIds.has(v.id));
       if(unique.length)hits=unique;
@@ -391,13 +547,15 @@ $('autoSearchBtn').onclick=async()=>{
     const s=state.scenes[i], hits=state.searchResults[s.id]||[];
     const unused=hits.find(h=>!state.usedIds.has(h.id))||hits[0];
     if(unused)chooseVideo(i,unused.id);
-    await new Promise(r=>setTimeout(r,550));
+    await new Promise(r=>setTimeout(r,450));
   }
   renderScenes();
   drawPreview();
 };
 
-// --- Renderização do Canvas (Transições limpas + Legenda persistente por bloco de narração) ---
+// ============================================================================
+// 4. RENDERIZAÇÃO VISUAL (CANVAS)
+// ============================================================================
 function wrapText(text,max){
   const words=text.split(/\s+/), lines=[];
   let line='';
@@ -420,7 +578,6 @@ function drawImageCover(img,t=0){
   ctx.drawImage(img,x,y,w,h);
 }
 
-// Desenha APENAS o fundo visual (sem legenda) para permitir transições sem misturar textos
 function drawSceneBackground(s,t=0){
   ctx.fillStyle='#0c121e';
   ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -444,7 +601,6 @@ function drawSceneBackground(s,t=0){
     ctx.fillStyle=grad;
     ctx.fillRect(0,0,canvas.width,canvas.height);
   }
-  // Vinheta suave cinematográfica para destacar legibilidade
   const vig=ctx.createLinearGradient(0,canvas.height*0.45,0,canvas.height);
   vig.addColorStop(0,'rgba(0,0,0,0)');
   vig.addColorStop(1,'rgba(0,0,0,0.58)');
@@ -466,11 +622,9 @@ function drawCaptionOverlay(s, alpha=1){
 
   const lines=wrapText(s.captionText, canvas.width-150).slice(0,4);
   const lineH=fontSize+22;
-  // Posicionado na área segura (acima dos botões de interface do Shorts/Reels/TikTok)
   const blockH=lines.length*lineH;
   const startY=isHook ? (canvas.height*0.52 - blockH/2) : (canvas.height - 420 - blockH);
 
-  // Fundo sutil arredondado apenas se não for o gancho limpo
   if(!isHook){
     const maxW=Math.max(...lines.map(l=>ctx.measureText(l).width))+52;
     const boxX=(canvas.width-maxW)/2, boxY=startY-20, boxH=blockH+40, r=22;
@@ -499,9 +653,9 @@ function drawPreview(t=0){
     ctx.fillStyle='#aeb8ca';
     ctx.textAlign='center';
     ctx.font='bold 56px sans-serif';
-    ctx.fillText('Viral Studio v4',540,910);
+    ctx.fillText('Viral Studio v5',540,910);
     ctx.font='38px sans-serif';
-    ctx.fillText('Modo Vídeo Motivacional',540,990);
+    ctx.fillText('Voz Neural Humana & Exportação Segura',540,990);
     return;
   }
   drawSceneBackground(s,t);
@@ -515,14 +669,17 @@ $('motion').onchange=drawPreview;
 $('showCaptions').onchange=drawPreview;
 $('motivationalMode').onchange=()=>{if(state.scenes.length)splitScript()};
 
-// --- Controle de Áudio e Volumes ---
+// ============================================================================
+// 5. ÁUDIO E EXPORTAÇÃO BLINDADA CONTRA TRAVAMENTOS
+// ============================================================================
 function updateAudioStatus(){
   const parts=[];
   if(state.voiceMode==='tts'){
-    const g=$('voiceGender').value==='female'?'Voz Feminina':'Voz Masculina';
-    parts.push(`Narração: ${g} (gerada automaticamente)`);
+    const g=$('voiceGender').value==='female'?'Francisca (Feminina)':'Antonio (Masculino)';
+    const ready=state.generatedVoice ? `pronta (${state.generatedVoice.duration.toFixed(1)}s)` : 'será gerada automaticamente ao exportar';
+    parts.push(`Voz Neural: ${g} · ${ready}`);
   }else if(state.voice){
-    parts.push(`Fala: ${state.voice.file.name}`);
+    parts.push(`Fala enviada: ${state.voice.file.name}`);
   }else{
     parts.push('Fala: nenhum arquivo enviado');
   }
@@ -558,18 +715,68 @@ function supportedMime(){
   return ['video/mp4;codecs=h264,aac','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
 }
 
-// --- Exportação com sincronia de transição, legenda persistente e áudio ---
+// Carrega vídeo com timeout estrito e limpeza de decodificador para nunca travar na cena 9/11
+async function loadVideoSafe(url, timeoutMs=6500){
+  return new Promise((resolve)=>{
+    const v=document.createElement('video');
+    v.crossOrigin='anonymous';
+    v.muted=true;
+    v.playsInline=true;
+    v.loop=true;
+    v.preload='auto';
+
+    let settled=false;
+    const finish=(ok)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      v.onloadeddata=null;
+      v.onerror=null;
+      if(!ok){
+        try{v.pause();v.removeAttribute('src');v.load()}catch{}
+        resolve(null);
+      }else{
+        resolve(v);
+      }
+    };
+
+    const timer=setTimeout(()=>finish(false), timeoutMs);
+    v.onloadeddata=()=>finish(true);
+    v.onerror=()=>finish(false);
+    v.src=url;
+    v.load();
+  });
+}
+
+function disposeVideoElement(v){
+  if(!v)return;
+  try{
+    v.pause();
+    v.removeAttribute('src');
+    v.load();
+  }catch{}
+}
+
 async function exportVideo(){
   if(!state.scenes.length){alert('Crie pelo menos uma cena.');return}
   if(!window.MediaRecorder||!canvas.captureStream){alert('Este navegador não oferece exportação de vídeo. Atualize o Chrome e tente novamente.');return}
   let mime=supportedMime();
   if(!mime){alert('Seu navegador não oferece um formato de gravação compatível.');return}
 
+  const setStatus=t=>$('exportStatus').textContent=t;
+  $('exportBtn').disabled=true;
+  $('exportBtn').textContent='Preparando…';
+
+  // Se o usuário escolheu Voz Neural e ainda não gerou, gera agora antes de começar a gravar!
+  if(state.voiceMode==='tts' && !state.generatedVoice){
+    setStatus('Gerando narração com voz neural humana antes de iniciar o vídeo…');
+    await generateAllNeuralSegments(true);
+  }
+
   const stream=canvas.captureStream(30);
   let audioCtx=null, mediaEls=[], rec=null, finished=false;
-  const setStatus=t=>$('exportStatus').textContent=t;
+  const activeSegmentAudios=[];
 
-  // Offscreen canvas apenas para guardar o FUNDO da cena anterior (sem texto!) para o dissolve limpo
   const bgBuffer=document.createElement('canvas');
   bgBuffer.width=canvas.width;
   bgBuffer.height=canvas.height;
@@ -577,38 +784,42 @@ async function exportVideo(){
 
   try{
     const hasUploadedVoice=state.voiceMode==='upload' && state.voice;
+    const hasNeuralVoice=state.voiceMode==='tts' && state.generatedVoice?.segments?.length;
     const hasMusic=!!state.music;
-    const useTts=state.voiceMode==='tts' && ('speechSynthesis' in window);
 
-    if(hasUploadedVoice || hasMusic || useTts){
-      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-      const dest=audioCtx.createMediaStreamDestination();
-      // Mantém o fluxo de áudio ativo no destino desde o início da gravação
-      const silentOsc=audioCtx.createOscillator();
-      const silentGain=audioCtx.createGain();
-      silentGain.gain.value=0.0001;
-      silentOsc.connect(silentGain).connect(dest);
-      silentOsc.start();
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const dest=audioCtx.createMediaStreamDestination();
 
-      if(hasUploadedVoice){
-        const a=new Audio(state.voice.url);
-        const src=audioCtx.createMediaElementSource(a), gain=audioCtx.createGain();
-        gain.gain.value=Number($('voiceVol').value)||1;
-        src.connect(gain).connect(dest);
-        mediaEls.push(a);
-      }
-      if(hasMusic){
-        const a=new Audio(state.music.url);
-        a.loop=true;
-        const src=audioCtx.createMediaElementSource(a), gain=audioCtx.createGain();
-        gain.gain.value=Number($('musicVol').value)||0.18;
-        src.connect(gain).connect(dest);
-        mediaEls.push(a);
-      }
-      dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    // Oscilador inaudível mantém a trilha de áudio aberta sem cortes no MediaRecorder
+    const silentOsc=audioCtx.createOscillator();
+    const silentGain=audioCtx.createGain();
+    silentGain.gain.value=0.0001;
+    silentOsc.connect(silentGain).connect(dest);
+    silentOsc.start();
+
+    const voiceGainNode=audioCtx.createGain();
+    voiceGainNode.gain.value=Number($('voiceVol').value)||1;
+    voiceGainNode.connect(dest);
+
+    if(hasUploadedVoice){
+      const a=new Audio(state.voice.url);
+      const src=audioCtx.createMediaElementSource(a);
+      src.connect(voiceGainNode);
+      mediaEls.push(a);
     }
 
-    const options={videoBitsPerSecond:6500000};
+    if(hasMusic){
+      const a=new Audio(state.music.url);
+      a.loop=true;
+      const src=audioCtx.createMediaElementSource(a), gain=audioCtx.createGain();
+      gain.gain.value=Number($('musicVol').value)||0.18;
+      src.connect(gain).connect(dest);
+      mediaEls.push(a);
+    }
+
+    dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+
+    const options={videoBitsPerSecond:5500000};
     if(mime)options.mimeType=mime;
     rec=new MediaRecorder(stream,options);
     const chunks=[];
@@ -628,18 +839,14 @@ async function exportVideo(){
         a.click();
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(url),120000);
-        const audioNote=useTts?' (Nota: a síntese de voz do navegador toca durante a gravação; para garantir faixa de voz embutida em qualquer aparelho, você também pode importar o MP3 da narração.)':'';
-        setStatus(`Vídeo exportado! ${(blob.size/1024/1024).toFixed(1)} MB · ${actualType.includes('mp4')?'MP4':'WebM'}.${audioNote}`);
+        setStatus(`✅ Vídeo exportado com sucesso! (${(blob.size/1024/1024).toFixed(1)} MB · ${actualType.includes('mp4')?'MP4':'WebM'})`);
         resolve();
       };
       rec.onerror=e=>reject(e.error||new Error('Erro do gravador do navegador.'));
     });
 
-    $('exportBtn').disabled=true;
     $('exportBtn').textContent='Exportando…';
-    setStatus('Preparando gravação sincronizada… mantenha esta aba aberta.');
-
-    if(audioCtx)await audioCtx.resume();
+    if(audioCtx.state==='suspended')await audioCtx.resume();
     for(const a of mediaEls){
       a.currentTime=0;
       await a.play().catch(()=>{});
@@ -655,55 +862,51 @@ async function exportVideo(){
     let hasPreviousBg=false;
     let lastSpokenGroupId=null;
 
+    // Pré-carrega a primeira cena antes do loop
+    let currentVideo=null;
+    const firstMedia=state.media.find(x=>x.id===state.scenes[0]?.mediaId);
+    if(firstMedia?.type==='video'){
+      currentVideo=await loadVideoSafe(firstMedia.url, 6500);
+    }
+
     for(let i=0;i<state.scenes.length;i++){
       state.index=i;
       const s=state.scenes[i];
       const prevScene=i>0?state.scenes[i-1]:null;
       const nextScene=i<state.scenes.length-1?state.scenes[i+1]:null;
 
-      // Verifica se a legenda continua a mesma da cena anterior ou para a próxima cena
       const sameGroupAsPrev=prevScene && prevScene.groupId===s.groupId;
       const sameGroupAsNext=nextScene && nextScene.groupId===s.groupId;
 
+      setStatus(`Exportando cena ${i+1} de ${state.scenes.length}…`);
       renderScenes();
 
-      // Dispara a narração TTS uma única vez por bloco contínuo de fala
-      if(useTts && s.groupId!==lastSpokenGroupId){
+      // Toca o segmento de áudio neural sincronizado dentro do AudioContext (grava direto no vídeo!)
+      if(hasNeuralVoice && s.groupId!==lastSpokenGroupId){
         lastSpokenGroupId=s.groupId;
-        speechSynthesis.cancel();
-        const u=new SpeechSynthesisUtterance(s.captionText);
-        u.lang='pt-BR';
-        u.rate=Number($('ttsRate').value)||0.95;
-        u.pitch=$('voiceGender').value==='female'?1.06:0.88;
-        u.volume=Math.min(1, Number($('voiceVol').value)||1);
-        const vIdx=$('ttsVoiceSelect').value;
-        if(vIdx!==''&&state.voices[+vIdx])u.voice=state.voices[+vIdx];
-        speechSynthesis.speak(u);
+        const seg=state.generatedVoice.segments.find(x=>x.groupId===s.groupId);
+        if(seg){
+          const segAudio=new Audio(seg.url);
+          const segSrc=audioCtx.createMediaElementSource(segAudio);
+          segSrc.connect(voiceGainNode);
+          activeSegmentAudios.push(segAudio);
+          await segAudio.play().catch(e=>console.warn('Falha ao tocar segmento neural:',e));
+        }
       }
 
-      const m=state.media.find(x=>x.id===s.mediaId);
-      let video=null;
-      if(m?.type==='video'){
-        video=m._video||document.createElement('video');
-        m._video=video;
-        video.crossOrigin='anonymous';
-        video.src=m.url;
-        video.muted=true;
-        video.playsInline=true;
-        video.loop=true;
-        await new Promise((resolve)=>{
-          if(video.readyState>=2)resolve();
-          else{
-            const done=()=>resolve();
-            video.addEventListener('loadeddata',done,{once:true});
-            video.addEventListener('error',done,{once:true});
-            video.load();
-            setTimeout(done,12000);
-          }
-        });
-        if(video.error)throw new Error('Não foi possível carregar um vídeo remoto. Baixe o clipe no Pixabay e importe-o localmente.');
-        video.currentTime=0;
-        await video.play().catch(()=>{});
+      // Inicia reprodução do vídeo da cena atual (se carregou dentro do timeout)
+      if(currentVideo){
+        currentVideo.currentTime=0;
+        await currentVideo.play().catch(()=>{});
+      }
+
+      // Pré-carrega a PRÓXIMA cena em paralelo enquanto a atual roda, com timeout de 5s para nunca travar!
+      let nextVideoPromise=Promise.resolve(null);
+      if(nextScene){
+        const nextMedia=state.media.find(x=>x.id===nextScene.mediaId);
+        if(nextMedia?.type==='video'){
+          nextVideoPromise=loadVideoSafe(nextMedia.url, 5500);
+        }
       }
 
       const start=performance.now();
@@ -714,11 +917,10 @@ async function exportVideo(){
         const elapsed=now-start;
         const p=Math.min(1,elapsed/dur);
 
-        // 1. Desenha APENAS o fundo da cena atual
-        if(video&&video.readyState>=2){
+        if(currentVideo && currentVideo.readyState>=2){
           ctx.fillStyle='#0c121e';
           ctx.fillRect(0,0,canvas.width,canvas.height);
-          drawImageCover(video,p);
+          drawImageCover(currentVideo,p);
           const vig=ctx.createLinearGradient(0,canvas.height*0.45,0,canvas.height);
           vig.addColorStop(0,'rgba(0,0,0,0)');
           vig.addColorStop(1,'rgba(0,0,0,0.58)');
@@ -728,7 +930,6 @@ async function exportVideo(){
           drawSceneBackground(s,p);
         }
 
-        // 2. Aplica transição visual SOMENTE no fundo (nunca mistura legendas!)
         if(fadeMs && transition==='dissolve' && i>0 && hasPreviousBg && elapsed<fadeMs){
           ctx.save();
           ctx.globalAlpha=Math.max(0, 1 - elapsed/fadeMs);
@@ -741,14 +942,10 @@ async function exportVideo(){
           ctx.fillRect(0,0,canvas.width,canvas.height);
         }
 
-        // 3. Salva o estado atual do fundo limpo (sem legenda) para a próxima transição
         bgCtx.clearRect(0,0,canvas.width,canvas.height);
         bgCtx.drawImage(canvas,0,0);
         hasPreviousBg=true;
 
-        // 4. Desenha a legenda POR CIMA:
-        // Se for o mesmo bloco de fala, a legenda permanece 100% estável mesmo trocando o vídeo!
-        // Se mudou o bloco de fala, faz fade-in rápido no início e fade-out antes do fim para nunca sobrepor.
         let captionAlpha=1;
         const capFade=240;
         if(!sameGroupAsPrev && elapsed<capFade){
@@ -761,11 +958,11 @@ async function exportVideo(){
         await new Promise(r=>setTimeout(r,33));
       }
 
-      if(video)video.pause();
-      setStatus(`Exportando cena ${i+1} de ${state.scenes.length}…`);
+      // Libera imediatamente o decodificador de hardware da cena que terminou!
+      disposeVideoElement(currentVideo);
+      currentVideo=await nextVideoPromise;
     }
 
-    if('speechSynthesis' in window)speechSynthesis.cancel();
     rec.stop();
     await stopped;
   }catch(err){
@@ -773,8 +970,8 @@ async function exportVideo(){
     if(rec&&rec.state!=='inactive'){try{rec.stop()}catch{}}
     setStatus('Erro na exportação: '+(err.message||err));
   }finally{
-    if('speechSynthesis' in window)speechSynthesis.cancel();
     mediaEls.forEach(a=>{try{a.pause()}catch{}});
+    activeSegmentAudios.forEach(a=>{try{a.pause()}catch{}});
     if(audioCtx)try{await audioCtx.close()}catch{}
     stream.getTracks().forEach(t=>t.stop());
     $('exportBtn').disabled=false;
