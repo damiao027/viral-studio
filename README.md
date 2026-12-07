@@ -1,22 +1,32 @@
-# Viral Studio v1
+# Viral Studio v2 — Pixabay
 
-Editor inicial mobile-first para GitHub Pages. Não usa conta, backend nem API paga.
+Editor PWA mobile-first para GitHub Pages, com busca de vídeos por cena pela API oficial do Pixabay.
 
-## Instalação no GitHub Pages
-1. Baixe e descompacte o ZIP.
+## Atualizar no GitHub Pages
+1. Baixe e descompacte este ZIP.
 2. Abra seu repositório `viral-studio` no GitHub.
 3. Entre em `Add file` → `Upload files`.
-4. Envie os arquivos desta pasta para a raiz do repositório, substituindo os arquivos antigos de mesmo nome.
+4. Envie os seis arquivos desta pasta para a raiz do repositório, substituindo os arquivos antigos de mesmo nome.
 5. Toque em `Commit changes`.
-6. Abra seu endereço do GitHub Pages e atualize a página.
+6. Abra o site do GitHub Pages e atualize. Se a versão antiga continuar aparecendo, feche a aba e abra novamente.
 
-## O que esta versão faz
+## Configurar o Pixabay
+1. Abra o Viral Studio no navegador em que deseja usar o editor.
+2. Na seção `Pixabay · busca automática`, cole sua chave API e toque em `Salvar chave`.
+3. Cole o roteiro e toque em `Dividir em cenas`.
+4. Toque em `Buscar e preencher todas as cenas automaticamente` ou busque vídeo individualmente em cada cena.
+5. Confira os resultados e, se necessário, toque em `Usar` para escolher outro clipe. Os resultados incluem link para a página do criador no Pixabay.
+
+A chave é guardada no armazenamento local do navegador, não no código do GitHub. Não a compartilhe nem a publique. Ela pode ser vista por alguém com acesso ao seu aparelho/navegador e pelas ferramentas de desenvolvedor. Para uma aplicação pública multiusuário, use um backend/proxy com segredo protegido.
+
+## Recursos
 - Divide roteiro em cenas por parágrafo ou blocos de frases.
-- Importa imagens e vídeos locais e associa mídia a cada cena.
-- Permite reordenar, editar e excluir cenas.
+- Busca clipes de vídeo por texto de cada cena e tenta evitar repetir o mesmo clipe no projeto.
+- Prioriza resultados verticais quando disponíveis.
+- Importa imagens, vídeos, narração e música locais.
+- Permite editar, reordenar e excluir cenas.
 - Prévia vertical 9:16 com legenda e movimento simples.
-- Importa narração e música locais.
-- Exporta em tempo real usando MediaRecorder. O navegador escolhe MP4 se suportar; caso contrário, WebM.
+- Exporta em tempo real via MediaRecorder, conforme os formatos suportados pelo navegador.
 
-## Limitações honestas
-Esta é uma primeira versão funcional, não substitui um editor profissional completo. A exportação pode ser pesada em celulares; mantenha a tela aberta e comece com vídeos curtos. A narração deve ser importada como arquivo de áudio. A versão atual não gera imagens/vídeos por IA nem faz transcrição automática. O suporte a MP4 depende do navegador; Chrome Android pode oferecer WebM em algumas versões.
+## Limitações
+Os vídeos encontrados são clipes de biblioteca, não vídeos exclusivos gerados por IA; outras pessoas também podem usar o mesmo material. A busca usa a API gratuita do Pixabay, sujeita aos limites e regras oficiais: cache de 24 horas, limite padrão de 100 requisições por 60 segundos e proibição de downloads sistemáticos em massa. Vídeos remotos podem ter restrições de CORS no navegador; se a prévia ou exportação falhar, abra o link do Pixabay, baixe o clipe e importe-o no editor como arquivo local. A exportação pode ser pesada em celulares e o formato MP4 depende do navegador.

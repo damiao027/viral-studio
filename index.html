@@ -2,18 +2,26 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10131c"><meta name="description" content="Editor de vídeos vertical local e gratuito">
+<meta name="theme-color" content="#10131c"><meta name="description" content="Editor de vídeos vertical com busca automática no Pixabay">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>Viral Studio</title>
 </head>
 <body>
 <header class="topbar"><div class="brand"><span class="logo">V</span><div><b>Viral Studio</b><small>Editor de vídeos</small></div></div><span class="local">● Projeto local</span></header>
 <main>
-<section class="intro"><div><p class="eyebrow">ESTÚDIO DE CRIAÇÃO</p><h1>Seu vídeo começa aqui.</h1><p class="muted">Monte cenas, adicione mídia, narração e música. Tudo processado no navegador.</p></div></section>
+<section class="intro"><div><p class="eyebrow">ESTÚDIO DE CRIAÇÃO</p><h1>Seu vídeo começa aqui.</h1><p class="muted">Monte cenas, encontre vídeos automaticamente no Pixabay e finalize seu vídeo no navegador.</p></div></section>
 <section class="panel">
 <div class="section-head"><div><span class="step">01</span><h2>Texto e cenas</h2></div><button id="splitBtn" class="btn primary">Dividir em cenas</button></div>
 <textarea id="script" rows="5" placeholder="Cole aqui o roteiro pronto. Separe as cenas com parágrafos para ter mais controle."></textarea>
 <div class="hint">Dica: cada parágrafo vira uma cena. Se não houver parágrafos, o texto será dividido em blocos menores.</div>
+</section>
+<section class="panel pixabay-panel">
+<div class="section-head"><div><span class="step">API</span><h2>Pixabay · busca automática</h2></div><span class="format">Gratuito</span></div>
+<p class="muted small-copy">Configure sua chave uma única vez neste navegador. O Viral Studio buscará vídeos relacionados ao texto de cada cena.</p>
+<div class="key-row"><input id="apiKey" type="password" autocomplete="off" placeholder="Cole aqui sua chave API do Pixabay"><button id="saveKeyBtn" class="btn primary">Salvar chave</button></div>
+<div class="key-actions"><button id="clearKeyBtn" class="btn secondary">Apagar chave deste aparelho</button><small id="keyStatus">A chave ainda não foi configurada.</small></div>
+<div class="privacy-note">A chave fica no armazenamento local deste navegador, não é enviada ao nosso servidor. A chave não fica no código público do GitHub, mas pode ser vista por alguém que tenha acesso ao seu navegador ou às ferramentas de desenvolvedor. Use-a apenas no seu aparelho e não compartilhe o navegador. A busca respeita o limite e o cache de 24 horas do Pixabay.</div>
+<button id="autoSearchBtn" class="btn auto-search">✦ Buscar e preencher todas as cenas automaticamente</button>
 </section>
 <section class="panel">
 <div class="section-head"><div><span class="step">02</span><h2>Suas cenas</h2></div><label class="btn secondary filebtn">＋ Adicionar fotos/vídeos<input id="mediaInput" type="file" accept="image/*,video/*" multiple></label></div>
@@ -41,6 +49,6 @@
 <p id="exportStatus" class="hint">A exportação grava a prévia em tempo real. O formato disponível depende do navegador.</p>
 </section>
 </main>
-<footer>Viral Studio · versão inicial · seus arquivos permanecem no seu dispositivo</footer>
+<footer>Viral Studio · busca de vídeos Pixabay · seus arquivos permanecem no seu dispositivo</footer>
 <script src="app.js"></script>
 </body></html>
