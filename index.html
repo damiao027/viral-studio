@@ -21,6 +21,11 @@
 <div class="key-row"><input id="apiKey" type="password" autocomplete="off" placeholder="Cole aqui sua chave API do Pixabay"><button id="saveKeyBtn" class="btn primary">Salvar chave</button></div>
 <div class="key-actions"><button id="clearKeyBtn" class="btn secondary">Apagar chave deste aparelho</button><small id="keyStatus">A chave ainda não foi configurada.</small></div>
 <div class="privacy-note">A chave fica no armazenamento local deste navegador, não é enviada ao nosso servidor. A chave não fica no código público do GitHub, mas pode ser vista por alguém que tenha acesso ao seu navegador ou às ferramentas de desenvolvedor. Use-a apenas no seu aparelho e não compartilhe o navegador. A busca respeita o limite e o cache de 24 horas do Pixabay.</div>
+<div class="search-preferences">
+<label class="check"><input id="avoidPeople" type="checkbox" checked> Evitar pessoas nas cenas</label>
+<label class="check"><input id="landscapeOnly" type="checkbox" checked> Modo motivacional: somente paisagens e natureza</label>
+<p class="hint">Prioriza montanhas, mar, florestas, céu, estradas e natureza. O filtro depende das etiquetas disponíveis no Pixabay e não garante ausência absoluta de pessoas.</p>
+</div>
 <button id="autoSearchBtn" class="btn auto-search">✦ Buscar e preencher todas as cenas automaticamente</button>
 </section>
 <section class="panel">
@@ -43,6 +48,7 @@
 <div class="controls">
 <label>Tempo por cena <select id="duration"><option value="3">3 segundos</option><option value="4" selected>4 segundos</option><option value="5">5 segundos</option><option value="6">6 segundos</option><option value="8">8 segundos</option></select></label>
 <label>Estilo de movimento <select id="motion"><option value="zoom">Zoom suave</option><option value="pan">Movimento lateral</option><option value="static">Sem movimento</option></select></label>
+<label>Transição entre cenas <select id="transition"><option value="dissolve" selected>Suave (dissolver)</option><option value="fade">Fade para preto</option><option value="cut">Corte direto</option></select></label>
 <label class="check"><input id="showCaptions" type="checkbox" checked> Mostrar legendas</label>
 </div>
 <button id="exportBtn" class="btn export">▶ Exportar vídeo</button>

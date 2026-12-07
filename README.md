@@ -30,3 +30,10 @@ A chave é guardada no armazenamento local do navegador, não no código do GitH
 
 ## Limitações
 Os vídeos encontrados são clipes de biblioteca, não vídeos exclusivos gerados por IA; outras pessoas também podem usar o mesmo material. A busca usa a API gratuita do Pixabay, sujeita aos limites e regras oficiais: cache de 24 horas, limite padrão de 100 requisições por 60 segundos e proibição de downloads sistemáticos em massa. Vídeos remotos podem ter restrições de CORS no navegador; se a prévia ou exportação falhar, abra o link do Pixabay, baixe o clipe e importe-o no editor como arquivo local. A exportação pode ser pesada em celulares e o formato MP4 depende do navegador.
+
+
+## Atualização v3
+- Transição entre cenas: dissolver (sobreposição gradual), fade para preto ou corte direto.
+- Exportação revisada com espera pelo encerramento do MediaRecorder, validação do arquivo e limpeza dos recursos. O formato final depende do navegador (normalmente WebM no Chrome Android).
+- Preferências de busca: evitar pessoas e modo motivacional com paisagens/natureza. Os filtros usam as etiquetas/categorias do Pixabay e não garantem 100% de exclusão de pessoas em todo clipe.
+- Se um vídeo remoto bloquear a captura por restrição de CORS, baixe-o pela página do Pixabay e importe o arquivo no editor antes de exportar.
